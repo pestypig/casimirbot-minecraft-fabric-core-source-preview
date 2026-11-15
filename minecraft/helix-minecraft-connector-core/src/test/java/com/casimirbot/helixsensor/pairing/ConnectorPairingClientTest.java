@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.casimirbot.helixsensor.HelixJson;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -23,6 +24,7 @@ final class ConnectorPairingClientTest {
     private final AtomicBoolean commandOnlyResponse = new AtomicBoolean(false);
     private final AtomicBoolean actionOnlyResponse = new AtomicBoolean(false);
     private final AtomicReference<String> redeemProtocol = new AtomicReference<>();
+    private final AtomicReference<String> observedWorldFolder = new AtomicReference<>();
 
     @BeforeEach
     void startServer() throws IOException {
@@ -92,6 +94,24 @@ final class ConnectorPairingClientTest {
     }
 
     @Test
+    void reportsTheRunningSaveForReviewedSourcePairing() throws Exception {
+        try (ConnectorPairingClient client = new ConnectorPairingClient()) {
+            client.redeem(
+                baseUrl + ConnectorPairingClient.REDEEM_PATH,
+                "ABCD-2345",
+                ConnectorPairingClient.newRedemptionNonce(),
+                "minecraft.fabric_mod.v1",
+                "0.3.0",
+                "Fixture_World - Example Test Save"
+            );
+            assertEquals(
+                "Fixture_World - Example Test Save",
+                observedWorldFolder.get()
+            );
+        }
+    }
+
+    @Test
     void acceptsCommandOnlyPairingWithoutReplacingTheSourceCredential()
         throws Exception {
         commandOnlyResponse.set(true);
@@ -141,6 +161,9 @@ final class ConnectorPairingClientTest {
 
     private void redeem(HttpExchange exchange) throws IOException {
         redeemProtocol.set(exchange.getProtocol());
+        observedWorldFolder.set((String) HelixJson.asObject(HelixJson.parse(
+            new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)
+        )).get("observed_world_folder"));
         if (actionOnlyResponse.get()) {
             String response = """
                 {

@@ -316,7 +316,15 @@ public final class CompanionFollowGameTests {
                             + " controlsReleased=" + suspended.controlsReleased()
                     )
                 );
-                obstructed.releaseSuspended(suspended.observedAtTick());
+                CompanionFollowController.Snapshot stillHeld =
+                    obstructed.tick(suspended.observedAtTick() + 1);
+                helper.assertTrue(
+                    stillHeld.state() == CompanionFollowController.State.SUSPENDED
+                        && stillHeld.pathRequests() == suspended.pathRequests()
+                        && stillHeld.controlsReleased(),
+                    Component.literal("Suspended navigation must wait for a new decision.")
+                );
+                obstructed.releaseSuspended(stillHeld.observedAtTick());
                 clearEnclosure(helper, 3, 3);
                 SpikeCompanionEntity target = spawn(helper, 7, 3);
 
@@ -583,6 +591,12 @@ public final class CompanionFollowGameTests {
         helper.assertTrue(remaining > 1, Component.literal(
             "C1 bounded controller did not reach the required state: "
                 + snapshot.state() + " / " + snapshot.reason()
+                + "; pathRequests=" + snapshot.pathRequests()
+                + "; navigationStarts=" + snapshot.navigationStarts()
+                + "; pathFailures=" + snapshot.pathFailures()
+                + "; replans=" + snapshot.replans()
+                + "; distanceRange=" + snapshot.minimumDistance()
+                + ".." + snapshot.maximumDistance()
         ));
         helper.runAfterDelay(1L, () -> tickUntil(
             helper,

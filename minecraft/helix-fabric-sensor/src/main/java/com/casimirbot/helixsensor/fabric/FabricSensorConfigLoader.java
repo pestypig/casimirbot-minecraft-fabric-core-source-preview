@@ -59,6 +59,19 @@ public final class FabricSensorConfigLoader {
         }
     }
 
+    /** A separate loopback source keeps native probes and commands in the
+     * local room while the owner's hosted source continues publishing. */
+    public static HelixSensorConfig loadLocalSource(Logger logger) {
+        Map<String, Object> local = object(readRoot(logger).get("local_source"));
+        return local.isEmpty() ? disabledDefaults() : fromMap(local);
+    }
+
+    public static FabricCommandConfig loadLocalCommandConfig(Logger logger) {
+        Map<String, Object> local = object(readRoot(logger).get("local_source"));
+        return local.isEmpty() ? FabricCommandConfig.disabled()
+            : FabricCommandConfig.fromRootMap(local);
+    }
+
     public static String loadPairingEndpoint(Logger logger) {
         return pairingEndpointFromMap(readRoot(logger));
     }
@@ -107,35 +120,101 @@ public final class FabricSensorConfigLoader {
         Logger logger
     ) {
         Map<String, Object> root = readRoot(logger);
+        applyPairedSource(root, paired);
+        writeRoot(root, logger);
+    }
+
+    static void applyPairedSource(Map<String, Object> root,
+        ConnectorPairingClient.PairedSourceConfig paired) {
+        if (paired.actionOnly()) throw new IllegalArgumentException(
+            "Player-action pairing belongs to the separate player agent."
+        );
+        Map<String, Object> local = object(root.get("local_source"));
         if (paired.commandOnly()) {
             if (paired.commandConfig().isEmpty()) {
                 throw new IllegalArgumentException(
                     "A command-only pairing did not include command configuration."
                 );
             }
-            root.put("command", new LinkedHashMap<>(paired.commandConfig()));
+            String commandRoom = text(paired.commandConfig(), "room_id", "");
+            String commandSource = text(paired.commandConfig(), "source_id", "");
+            String commandWorld = text(paired.commandConfig(), "world_id", "");
+            if (!paired.roomId().equals(commandRoom) ||
+                !paired.sourceId().equals(commandSource) ||
+                !paired.worldId().equals(commandWorld))
+                throw new IllegalArgumentException(
+                    "The command credential identity was inconsistent."
+                );
+            Map<String, Object> target = sourceIdentityMatches(local,
+                commandRoom, commandSource, commandWorld) ? local
+                : sourceIdentityMatches(root, commandRoom, commandSource,
+                    commandWorld) ? root : null;
+            if (target == null) throw new IllegalArgumentException(
+                "The command credential does not match a paired source."
+            );
+            target.put("command", new LinkedHashMap<>(paired.commandConfig()));
+            if (target == local) root.put("local_source", local);
             root.remove("pairing_pending");
-            writeRoot(root, logger);
             return;
         }
-        root.put("enabled", true);
-        root.put("endpoint", paired.endpoint());
-        root.put("pairing_endpoint", paired.pairingEndpoint());
-        root.put("bearer_token", paired.bearerToken());
-        root.put("source_id", paired.sourceId());
-        root.put("room_id", paired.roomId());
-        root.put("world_id", paired.worldId());
-        root.put("domain_adapter", paired.domainAdapter());
-        root.put("execution_enabled", false);
+        boolean existingSource = Boolean.TRUE.equals(root.get("enabled"));
+        boolean existingLoopback = isLoopbackEndpoint(
+            text(root, "endpoint", ""));
+        boolean sameWorldOtherRoom = existingSource &&
+            paired.worldId().equals(text(root, "world_id", "")) &&
+            !paired.roomId().equals(text(root, "room_id", ""));
+        boolean localTarget = isLoopbackEndpoint(paired.endpoint()) &&
+            !existingLoopback && sameWorldOtherRoom;
+        if (!isLoopbackEndpoint(paired.endpoint()) && existingLoopback &&
+            sameWorldOtherRoom) {
+            local = new LinkedHashMap<>(root);
+            local.remove("local_source");
+            local.remove("pairing_pending");
+            root.put("local_source", local);
+        }
+        Map<String, Object> target = localTarget ? local : root;
+        target.put("enabled", true);
+        target.put("endpoint", paired.endpoint());
+        target.put("pairing_endpoint", paired.pairingEndpoint());
+        target.put("bearer_token", paired.bearerToken());
+        target.put("source_id", paired.sourceId());
+        target.put("room_id", paired.roomId());
+        target.put("world_id", paired.worldId());
+        target.put("domain_adapter", paired.domainAdapter());
+        target.put("execution_enabled", false);
         // A source-only re-pair changes the exact source/world identity. Never
         // carry a command credential from the previous binding across that
         // boundary; it has been revoked server-side and must be paired again.
-        root.put(
+        target.put(
             "command",
             commandConfigForPairedSource(paired.commandConfig())
         );
+        if (localTarget) root.put("local_source", local);
+        else if (!sourceIdentityMatches(local, text(local, "room_id", ""),
+            text(local, "source_id", ""), paired.worldId()))
+            root.remove("local_source");
         root.remove("pairing_pending");
-        writeRoot(root, logger);
+    }
+
+    private static boolean sourceIdentityMatches(Map<String, Object> source,
+        String roomId, String sourceId, String worldId) {
+        return Boolean.TRUE.equals(source.get("enabled")) &&
+            !roomId.isBlank() && !sourceId.isBlank() && !worldId.isBlank() &&
+            roomId.equals(text(source, "room_id", "")) &&
+            sourceId.equals(text(source, "source_id", "")) &&
+            worldId.equals(text(source, "world_id", ""));
+    }
+
+    private static boolean isLoopbackEndpoint(String endpoint) {
+        try {
+            java.net.URI uri = java.net.URI.create(endpoint);
+            return "http".equals(uri.getScheme()) &&
+                ("127.0.0.1".equals(uri.getHost()) ||
+                 "localhost".equalsIgnoreCase(uri.getHost()) ||
+                 "::1".equals(uri.getHost()));
+        } catch (IllegalArgumentException error) {
+            return false;
+        }
     }
 
     public static void clearPairedSource(Logger logger) {
@@ -152,6 +231,7 @@ public final class FabricSensorConfigLoader {
         root.put("domain_adapter", "minecraft.fabric_mod.v1");
         root.put("execution_enabled", false);
         root.put("command", disabledCommandTemplate());
+        root.remove("local_source");
         root.remove("pairing_pending");
         writeRoot(root, logger);
     }

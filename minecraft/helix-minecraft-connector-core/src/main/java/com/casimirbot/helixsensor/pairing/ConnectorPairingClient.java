@@ -93,6 +93,18 @@ public final class ConnectorPairingClient implements AutoCloseable {
         String domainAdapter,
         String connectorVersion
     ) throws PairingException, InterruptedException {
+        return redeem(pairingEndpoint, pairingCode, redemptionNonce,
+            domainAdapter, connectorVersion, null);
+    }
+
+    public PairedSourceConfig redeem(
+        String pairingEndpoint,
+        String pairingCode,
+        String redemptionNonce,
+        String domainAdapter,
+        String connectorVersion,
+        String observedWorldFolder
+    ) throws PairingException, InterruptedException {
         String normalizedCode = pairingCode == null
             ? ""
             : pairingCode.trim().toUpperCase();
@@ -123,6 +135,9 @@ public final class ConnectorPairingClient implements AutoCloseable {
             "connector_version",
             required(connectorVersion, "connector version")
         );
+        if (observedWorldFolder != null && !observedWorldFolder.isBlank()) {
+            payload.put("observed_world_folder", observedWorldFolder);
+        }
         Map<String, Object> body = sendJson(
             endpoint,
             HelixJson.stringify(payload),

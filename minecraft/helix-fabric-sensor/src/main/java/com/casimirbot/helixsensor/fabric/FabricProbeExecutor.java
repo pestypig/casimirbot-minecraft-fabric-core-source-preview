@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -36,6 +37,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -58,16 +60,19 @@ public final class FabricProbeExecutor {
     private final HelixSensorConfig config;
     private final ProbeContractGuard guard;
     private final HelixSensorRuntimeStatus runtimeStatus;
+    private final String producerEpochRef;
 
     public FabricProbeExecutor(
         MinecraftServer server,
         HelixSensorConfig config,
-        HelixSensorRuntimeStatus runtimeStatus
+        HelixSensorRuntimeStatus runtimeStatus,
+        String producerEpochRef
     ) {
         this.server = server;
         this.config = config;
         this.guard = new ProbeContractGuard();
         this.runtimeStatus = runtimeStatus;
+        this.producerEpochRef = producerEpochRef;
     }
 
     public Map<String, Object> executeOnServerThread(
@@ -92,6 +97,12 @@ public final class FabricProbeExecutor {
         }
         if ("recipe_fact".equals(probeType)) {
             return recipeFact(probe);
+        }
+        if ("companion_poststate".equals(probeType)) {
+            return companionPoststate(probe);
+        }
+        if ("companion_region".equals(probeType)) {
+            return companionRegion(probe);
         }
         PlayerResolution resolution = resolvePlayer(probe);
         if (resolution.player() == null) {
@@ -552,12 +563,12 @@ public final class FabricProbeExecutor {
     ) {
         ServerLevel level = serverLevel(player);
         double radius = config.snapshotOptions().nearbyEntityRadius();
-        List<Map<String, Object>> entities = level
-            .getEntities(
+        List<Entity> nearby = level.getEntities(
                 player,
                 player.getBoundingBox().inflate(radius, radius / 2.0d, radius),
                 entity -> entity != player
-            )
+            );
+        List<Map<String, Object>> entities = nearby
             .stream()
             .sorted(Comparator.comparingDouble(player::distanceToSqr))
             .limit(config.snapshotOptions().maxEntities())
@@ -571,7 +582,10 @@ public final class FabricProbeExecutor {
                 "confidence",
                 0.92,
                 "details",
-                Map.of("entity_count", entities.size(), "entities", entities)
+                Map.of("entity_count", entities.size(),
+                    "entities_complete", nearby.size() <=
+                        config.snapshotOptions().maxEntities(),
+                    "entities", entities)
             )
         );
     }
@@ -601,6 +615,15 @@ public final class FabricProbeExecutor {
             "targeting_actor",
             entity instanceof Monster monster && actor.equals(monster.getTarget())
         );
+        var bounds = entity.getBoundingBox();
+        details.put("block_bounds", Map.of(
+            "min", Map.of("x", (int) Math.floor(bounds.minX),
+                "y", (int) Math.floor(bounds.minY),
+                "z", (int) Math.floor(bounds.minZ)),
+            "max", Map.of("x", (int) Math.floor(bounds.maxX - 1.0e-6d),
+                "y", (int) Math.floor(bounds.maxY - 1.0e-6d),
+                "z", (int) Math.floor(bounds.maxZ - 1.0e-6d))
+        ));
         if (entity instanceof LivingEntity living) {
             details.put("health", round(living.getHealth()));
             details.put("max_health", round(living.getMaxHealth()));
@@ -895,6 +918,9 @@ public final class FabricProbeExecutor {
         BlockPos verificationFrom = exactBlockPosition(
             target.get("verification_from")
         );
+        BlockPos focusPosition = exactBlockPosition(
+            target.get("focus_position")
+        );
         BlockPos verificationTo = exactBlockPosition(
             target.get("verification_to")
         );
@@ -912,6 +938,7 @@ public final class FabricProbeExecutor {
             requestedOrientation,
             requestedRelativeSide,
             player.getYRot(),
+            focusPosition,
             verificationFrom,
             verificationTo,
             expectedBlock
@@ -922,6 +949,165 @@ public final class FabricProbeExecutor {
             SensorScope.SENSOR_OBSERVABLE,
             Map.of("confidence", 0.95, "details", details)
         );
+    }
+
+    /** A bounded 7x7x5 survey centered on an exact loaded block near the
+     * independent companion. It never substitutes the human player's
+     * position or loads unknown chunks to make a build site appear valid. */
+    private Map<String, Object> companionRegion(Map<String, Object> probe) {
+        Map<?, ?> requested = target(probe);
+        if (!"helix_fabric_companion_spike:companion".equals(
+            text(requested.get("target_type"))) || !server.isSameThread()) {
+            return failed(probe, "The companion region is unavailable.",
+                "companion_region_target_invalid");
+        }
+        BlockPos center = exactBlockPosition(requested.get("position"));
+        UUID actorId;
+        try {
+            actorId = UUID.fromString(text(requested.get("actor_id")));
+        } catch (IllegalArgumentException error) {
+            return failed(probe, "The companion region is unavailable.",
+                "companion_region_target_invalid");
+        }
+        if (center == null) {
+            return failed(probe, "The companion region is unavailable.",
+                "companion_region_target_invalid");
+        }
+        for (ServerLevel level : server.getAllLevels()) {
+            Entity actor = level.getEntity(actorId);
+            if (actor == null) continue;
+            if (!"helix_fabric_companion_spike:companion".equals(
+                String.valueOf(BuiltInRegistries.ENTITY_TYPE.getKey(actor.getType())))) {
+                return failed(probe, "The requested entity is not a companion.",
+                    "companion_actor_type_mismatch");
+            }
+            if (level.isOutsideBuildHeight(center.below(2)) ||
+                level.isOutsideBuildHeight(center.above(2)) ||
+                actor.position().distanceToSqr(Vec3.atCenterOf(center)) > 256.0d ||
+                !level.hasChunkAt(actor.blockPosition())) {
+                return failed(probe, "The companion region is not loaded nearby.",
+                    "companion_region_not_loaded_nearby");
+            }
+            for (int x = center.getX() - 3; x <= center.getX() + 3; x++) {
+                for (int z = center.getZ() - 3; z <= center.getZ() + 3; z++) {
+                    BlockPos column = new BlockPos(x, center.getY(), z);
+                    if (!level.getWorldBorder().isWithinBounds(column) ||
+                        !level.hasChunkAt(column)) {
+                        return failed(probe,
+                            "The companion region is not loaded nearby.",
+                            "companion_region_not_loaded_nearby");
+                    }
+                }
+            }
+            Map<String, Object> surveyed = FabricSpatialSurvey.inspect(
+                level, center, 3, 2, "general", null, null, null, null,
+                0.0f, null, null, null, null);
+            if (!companionRegionComplete(surveyed)) {
+                return failed(probe, "The companion region is incomplete.",
+                    "companion_region_incomplete");
+            }
+            // Only a clearance verdict leaves the sensor. No other player's
+            // identity or position is released by this build-site probe.
+            AABB volume = new AABB(
+                center.getX() - 2, center.getY() - 2, center.getZ() - 2,
+                center.getX() + 3, center.getY() + 3, center.getZ() + 3
+            );
+            if (!level.getEntities(actor, volume, Entity::isAlive).isEmpty()) {
+                return failed(probe, "The companion region is occupied.",
+                    "companion_region_occupied");
+            }
+            Map<String, Object> details = new LinkedHashMap<>();
+            details.put("actor_entity_id", actorId.toString());
+            details.put("world_id", config.worldId());
+            details.put("producer_epoch_ref", producerEpochRef);
+            details.put("dimension_id", level.dimension().location().toString());
+            details.put("game_tick", level.getGameTime());
+            details.put("placement_volume_clear", true);
+            details.put("companion_position", Map.of("x", actor.getX(),
+                "y", actor.getY(), "z", actor.getZ()));
+            for (String key : List.of("center", "bounds", "palette",
+                "column_encoding", "columns", "columns_complete",
+                "palette_complete", "sample_count", "horizontal_radius",
+                "vertical_radius", "omitted_run_count")) {
+                details.put(key, surveyed.get(key));
+            }
+            return success(probe, "Exact loaded companion region read.",
+                SensorScope.SENSOR_OBSERVABLE,
+                Map.of("confidence", 1.0d, "details", details));
+        }
+        return failed(probe, "The companion actor is unavailable.",
+            "companion_actor_not_found");
+    }
+
+    static boolean companionRegionComplete(Map<String, Object> surveyed) {
+        return Boolean.TRUE.equals(surveyed.get("columns_complete")) &&
+            Boolean.TRUE.equals(surveyed.get("palette_complete")) &&
+            Integer.valueOf(245).equals(surveyed.get("sample_count")) &&
+            Integer.valueOf(0).equals(surveyed.get("omitted_run_count")) &&
+            Integer.valueOf(3).equals(surveyed.get("horizontal_radius")) &&
+            Integer.valueOf(2).equals(surveyed.get("vertical_radius")) &&
+            surveyed.get("columns") instanceof List<?> columns &&
+            columns.size() == 49;
+    }
+
+    /** One exact read after a companion effect. The room source admission
+     * authenticates the probe route; this read still proves no owner grant,
+     * player release, or successful effect by itself. */
+    private Map<String, Object> companionPoststate(
+        Map<String, Object> probe
+    ) {
+        Map<?, ?> requested = target(probe);
+        if (!"helix_fabric_companion_spike:companion".equals(
+            text(requested.get("target_type"))) ||
+            !server.isSameThread()) {
+            return failed(probe, "The exact companion probe target is unavailable.",
+                "companion_target_invalid");
+        }
+        BlockPos block = exactBlockPosition(requested.get("position"));
+        UUID actorId;
+        try {
+            actorId = UUID.fromString(text(requested.get("actor_id")));
+        } catch (IllegalArgumentException error) {
+            return failed(probe, "The exact companion probe target is unavailable.",
+                "companion_target_invalid");
+        }
+        if (block == null) {
+            return failed(probe, "The exact companion probe target is unavailable.",
+                "companion_target_invalid");
+        }
+        for (ServerLevel level : server.getAllLevels()) {
+            Entity actor = level.getEntity(actorId);
+            if (actor == null) continue;
+            if (!"helix_fabric_companion_spike:companion".equals(
+                String.valueOf(BuiltInRegistries.ENTITY_TYPE.getKey(actor.getType())))) {
+                return failed(probe, "The requested entity is not a companion.",
+                    "companion_actor_type_mismatch");
+            }
+            if (level.isOutsideBuildHeight(block) ||
+                !level.getWorldBorder().isWithinBounds(block) ||
+                !level.hasChunkAt(actor.blockPosition()) ||
+                !level.hasChunkAt(block) ||
+                actor.position().distanceToSqr(Vec3.atCenterOf(block)) > 256.0d) {
+                return failed(probe, "The exact companion target is not loaded nearby.",
+                    "companion_target_not_loaded_nearby");
+            }
+            Map<String, Object> details = new LinkedHashMap<>();
+            details.put("actor_entity_id", actorId.toString());
+            details.put("target", Map.of("x", block.getX(),
+                "y", block.getY(), "z", block.getZ()));
+            details.put("target_block", blockId(level.getBlockState(block)));
+            details.put("companion_position", Map.of("x", actor.getX(),
+                "y", actor.getY(), "z", actor.getZ()));
+            details.put("game_tick", level.getGameTime());
+            details.put("world_id", config.worldId());
+            details.put("dimension_id", level.dimension().location().toString());
+            details.put("world_name", server.getWorldData().getLevelName());
+            return success(probe, "Exact loaded companion target and position read.",
+                SensorScope.SENSOR_OBSERVABLE,
+                Map.of("confidence", 1.0, "details", details));
+        }
+        return failed(probe, "The exact companion actor is unavailable.",
+            "companion_actor_unavailable");
     }
 
     private Map<String, Object> perceptionSnapshot(

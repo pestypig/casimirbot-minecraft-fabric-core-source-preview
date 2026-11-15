@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -21,6 +22,8 @@ import net.minecraft.server.level.ServerPlayer;
 final class FabricCommandExecutor {
     static final String CONNECTOR_MANAGEMENT_OUTCOME =
         "connector_management_forbidden";
+    private static final ThreadLocal<Boolean> AGENT_COMMAND_DISPATCH =
+        ThreadLocal.withInitial(() -> false);
     private static final int MAX_OUTPUT_LINES = 256;
     private static final int MAX_OUTPUT_BYTES = 64_000;
 
@@ -32,6 +35,21 @@ final class FabricCommandExecutor {
         CommandSourceStack source,
         String rejectedOutcome
     ) {}
+
+    static boolean isAgentCommandDispatch() {
+        return AGENT_COMMAND_DISPATCH.get();
+    }
+
+    static <T> T underAgentDispatch(Supplier<T> operation) {
+        boolean previous = AGENT_COMMAND_DISPATCH.get();
+        AGENT_COMMAND_DISPATCH.set(true);
+        try {
+            return operation.get();
+        } finally {
+            if (previous) AGENT_COMMAND_DISPATCH.set(true);
+            else AGENT_COMMAND_DISPATCH.remove();
+        }
+    }
 
     FabricCommandExecutor(
         MinecraftServer server,
@@ -116,6 +134,12 @@ final class FabricCommandExecutor {
             );
         }
 
+        if (!FabricResidentCommandGuard.allows(server, request, command)) {
+            return rejection(requestId, requestHash, root(command),
+                requestedCategory, expectedEffect, "permission_revoked",
+                "The resident companion session is not current.", false);
+        }
+
         CapturingSource capture = new CapturingSource();
         AtomicBoolean callbackSuccess = new AtomicBoolean(false);
         AtomicInteger resultCode = new AtomicInteger(0);
@@ -147,73 +171,83 @@ final class FabricCommandExecutor {
                 callbackSuccess.set(success);
                 resultCode.set(result);
             });
-        ParseResults<CommandSourceStack> parsed = server
-            .getCommands()
-            .getDispatcher()
-            .parse(command, source);
-        try {
-            Commands.validateParseResults(parsed);
-        } catch (CommandSyntaxException error) {
-            capture.add(error.getMessage());
-            return result(
-                requestId,
-                requestHash,
-                root(command),
-                requestedCategory,
-                expectedEffect,
-                "command_parse_failed",
-                0,
-                capture,
-                false,
-                false
-            );
-        }
+        return underAgentDispatch(() -> {
+            ParseResults<CommandSourceStack> parsed = server
+                .getCommands()
+                .getDispatcher()
+                .parse(command, source);
+            try {
+                Commands.validateParseResults(parsed);
+            } catch (CommandSyntaxException error) {
+                capture.add(error.getMessage());
+                return result(
+                    requestId,
+                    requestHash,
+                    root(command),
+                    requestedCategory,
+                    expectedEffect,
+                    "command_parse_failed",
+                    0,
+                    capture,
+                    false,
+                    false
+                );
+            }
 
-        FabricCommandClassifier.Classification actual =
-            FabricCommandClassifier.classify(command);
-        if (
-            !actual.category().equals(requestedCategory) ||
-            !actual.effectClass().equals(expectedEffect)
-        ) {
-            capture.add(
-                "The live dispatcher classified this as " +
-                actual.category() + "/" + actual.effectClass() +
-                ", which does not match the authorized request."
-            );
+            FabricCommandClassifier.Classification actual =
+                FabricCommandClassifier.classify(command);
+            if (
+                !actual.category().equals(requestedCategory) ||
+                !actual.effectClass().equals(expectedEffect)
+            ) {
+                capture.add(
+                    "The live dispatcher classified this as " +
+                    actual.category() + "/" + actual.effectClass() +
+                    ", which does not match the authorized request."
+                );
+                return result(
+                    requestId,
+                    requestHash,
+                    root(command),
+                    actual.category(),
+                    actual.effectClass(),
+                    "command_category_mismatch",
+                    0,
+                    capture,
+                    false,
+                    true
+                );
+            }
+
+            boolean dispatched = false;
+            try {
+                // Direct local Stop and the command dispatcher share this
+                // server thread. A stopped session cannot pass this last
+                // check even if the broker leased the request earlier.
+                if (!FabricResidentCommandGuard.allows(server, request,
+                    command))
+                    return result(requestId, requestHash, root(command),
+                        actual.category(), actual.effectClass(),
+                        "permission_revoked", 0, capture, false, true);
+                dispatched = true;
+                server.getCommands().performCommand(parsed, command);
+            } catch (RuntimeException error) {
+                capture.add("Minecraft rejected the command during execution.");
+            }
+            boolean succeeded = dispatched && callbackSuccess.get();
             return result(
                 requestId,
                 requestHash,
                 root(command),
                 actual.category(),
                 actual.effectClass(),
-                "command_category_mismatch",
-                0,
+                succeeded ? "succeeded" : "failed",
+                resultCode.get(),
                 capture,
-                false,
+                dispatched && !"read_only".equals(actual.effectClass()),
                 true
             );
-        }
-
-        boolean dispatched = false;
-        try {
-            dispatched = true;
-            server.getCommands().performCommand(parsed, command);
-        } catch (RuntimeException error) {
-            capture.add("Minecraft rejected the command during execution.");
-        }
-        boolean succeeded = dispatched && callbackSuccess.get();
-        return result(
-            requestId,
-            requestHash,
-            root(command),
-            actual.category(),
-            actual.effectClass(),
-            succeeded ? "succeeded" : "failed",
-            resultCode.get(),
-            capture,
-            dispatched && !"read_only".equals(actual.effectClass()),
-            true
-        );
+        });
     }
 
     private boolean exactIdentity(Map<String, Object> request) {

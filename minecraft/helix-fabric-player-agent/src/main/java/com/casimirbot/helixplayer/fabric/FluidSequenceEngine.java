@@ -45,6 +45,7 @@ final class FluidSequenceEngine {
     private Set<String> requiredCheckpoints = Set.of();
     private PlayerActionController childController;
     private WorkflowEvent childTerminalEvent;
+    private Map<String, Object> childNavigationReaction = Map.of();
     private int childWorldHighWater;
     private int childInventoryHighWater;
     private boolean motionPerformed;
@@ -113,6 +114,7 @@ final class FluidSequenceEngine {
         requiredCheckpoints = Set.copyOf(stringList(candidate.get("required_checkpoint_ids")));
         childController = null;
         childTerminalEvent = null;
+        childNavigationReaction = Map.of();
         motionPerformed = false;
         interactionPerformed = false;
         inventoryMutationPerformed = false;
@@ -200,6 +202,7 @@ final class FluidSequenceEngine {
             if (childTerminalEvent != null) aggregateMeasurements(childTerminalEvent.measurements());
             childController = null;
             childTerminalEvent = null;
+            childNavigationReaction = Map.of();
         }
         // Native releaseAll disarms manual monitoring, but this workflow must
         // keep monitoring while its admitted stabilization path is running.
@@ -528,6 +531,7 @@ final class FluidSequenceEngine {
                 );
             }
             childTerminalEvent = null;
+            childNavigationReaction = Map.of();
             childWorldHighWater = 0;
             childInventoryHighWater = 0;
             Set<String> childResources =
@@ -565,7 +569,9 @@ final class FluidSequenceEngine {
             markDeclaredEffects(actionKind);
         }
         childController.tick();
-        aggregateMeasurements(childController.measuredProgress());
+        Map<String, Object> childProgress = childController.measuredProgress();
+        aggregateMeasurements(childProgress);
+        if ("navigate_to".equals(actionKind)) captureChildNavigationReaction(childProgress);
         if (!observedBudgetAdmitted()) {
             String childId = childController.activeWorkflowId();
             if (childId != null) childController.cancel(childId, "Observed mutation budget exceeded; no further child action is admitted.");
@@ -689,6 +695,8 @@ final class FluidSequenceEngine {
         String terminalReasonCode
     ) {
         Map<String, Object> values = new LinkedHashMap<>(planMeasurements(completed, actionTicks, terminalReasonCode));
+        if (!childNavigationReaction.isEmpty())
+            values.put("resident_child_navigation_reaction", childNavigationReaction);
         if (residentInventoryObservation != null) values.put("resident_inventory_observation", residentInventoryObservation.evidence());
         if (!completedSequences.isEmpty() || successor != null) {
             values.put("resident_effect_totals", ResidentEffectMeasurements.totals(values, completedSequences));
@@ -848,6 +856,28 @@ final class FluidSequenceEngine {
         childInventoryHighWater = inventory;
         if (worldMutationsPerformed > 0) inventoryMutationPerformed = true;
         if (inventoryMutationsPerformed > 0) inventoryMutationPerformed = true;
+    }
+
+    /** Only the resident controller's compact, measured navigation facts may
+     * cross this child-to-sequence boundary. No model output or native input
+     * is copied into the outer event. */
+    private void captureChildNavigationReaction(Map<String, Object> measurements) {
+        Object code = measurements.get("local_reaction_code");
+        if (!(code instanceof String reactionCode) || reactionCode.isBlank()) return;
+        Map<String, Object> reaction = new LinkedHashMap<>();
+        reaction.put("node_id", currentNodeId);
+        reaction.put("local_reaction_code", reactionCode);
+        for (String key : List.of("distance_blocks", "distance_to_target_blocks",
+            "closest_distance_blocks", "no_progress_ticks", "final_x", "final_y", "final_z")) {
+            if (measurements.get(key) instanceof Number value &&
+                Double.isFinite(value.doubleValue())) reaction.put(key, value);
+        }
+        for (String key : List.of("horizontal_collision", "player_motion_performed")) {
+            if (measurements.get(key) instanceof Boolean value) reaction.put(key, value);
+        }
+        if (measurements.get("reason_code") instanceof String reasonCode &&
+            reasonCode.length() <= 160) reaction.put("reason_code", reasonCode);
+        childNavigationReaction = Map.copyOf(reaction);
     }
 
     private boolean observedBudgetAdmitted() {

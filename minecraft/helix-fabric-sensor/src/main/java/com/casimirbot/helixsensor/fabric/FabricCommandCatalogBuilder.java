@@ -149,7 +149,8 @@ final class FabricCommandCatalogBuilder {
     static boolean isConnectorManagementRoot(String root) {
         if (root == null) return false;
         String normalized = root.trim().toLowerCase(java.util.Locale.ROOT);
-        return normalized.equals("helix") || normalized.endsWith(":helix");
+        return normalized.equals("helix") || normalized.endsWith(":helix")
+            || normalized.equals("helixshare") || normalized.endsWith(":helixshare");
     }
 
     static String sha256(String value) {

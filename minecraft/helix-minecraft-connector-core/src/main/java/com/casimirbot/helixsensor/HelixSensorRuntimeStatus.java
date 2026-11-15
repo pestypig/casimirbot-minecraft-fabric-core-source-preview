@@ -120,6 +120,11 @@ public final class HelixSensorRuntimeStatus {
         skippedSnapshotCount++;
     }
 
+    public synchronized void recordSnapshotPreparationFailure(String errorClass) {
+        snapshotFailureCount++;
+        lastError = "snapshot_preparation_failed:" + errorClass;
+    }
+
     public synchronized void recordSnapshotContractFailure(String issue) {
         contractFailureCount++;
         lastError = issue;

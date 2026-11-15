@@ -169,11 +169,19 @@ final class PlayerActionRuntimeTransportTest {
         exerciseContinuousChain("lost-third");
     }
 
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "HELIX_NATIVE_BROKER_RESPONSES_DETOUR", matches = "1")
+    void continuousModelSelectedCollisionDetourPublishesNativeResult() throws Exception {
+        exerciseContinuousChain("detour");
+    }
+
     private void exerciseContinuousChain(String outcome) throws Exception {
+        boolean detour = "detour".equals(outcome);
         boolean lostThird = "lost-third".equals(outcome);
-        boolean interrupted = !"success".equals(outcome) && !lostThird;
+        boolean interrupted = !"success".equals(outcome) && !lostThird && !detour;
         List<Map<String, Object>> compiled = ((List<?>) HelixJson.parse(java.nio.file.Files.readString(
-            Path.of("build", "server-compiled-continuous-chain.json")))).stream().map(HelixJson::asObject).toList();
+            Path.of("build", detour ? "server-compiled-collision-detour-chain.json" :
+                "server-compiled-continuous-chain.json")))).stream().map(HelixJson::asObject).toList();
         assertEquals(4, compiled.size());
         List<Map<String, Object>> wires = new ArrayList<>();
         for (int index = 0; index < compiled.size(); index++) {
@@ -279,10 +287,14 @@ final class PlayerActionRuntimeTransportTest {
                 () -> new PlayerActionController.TemporalClockSample("fixture:clock", tick.get(), tick.get() * 50), null));
             Method poll = PlayerActionRuntime.class.getDeclaredMethod("pollTemporalSuccessor"); poll.setAccessible(true);
             int movingTicks = 0;
+            boolean sawDetourAlignment = false;
+            boolean sawDetourAdvance = false;
             int expectedStopTick = lostThird ? 62 : interrupted ? 43 : 84;
-            for (int currentTick = 0; currentTick <= 84; currentTick++) {
+            for (int currentTick = 0; currentTick <= (detour ? 88 : 84); currentTick++) {
                 tick.set(currentTick); set(runtime, "latestClockSnapshot", simulatedClock("fixture:clock", currentTick));
-                bridge.snapshot = new PlayerActionWorkflow.PlayerSnapshot(true, currentTick * 0.1, 64, 65.62, 0, 0, 0, 20, true, false, false, null);
+                bridge.snapshot = new PlayerActionWorkflow.PlayerSnapshot(true, currentTick * 0.1, 64, 65.62, 0,
+                    detour && currentTick >= 64 ? -90 : 0, 0, 20, true,
+                    detour && currentTick == 42, false, null);
                 if (interrupted && currentTick == 43) {
                     assertNotNull(get(state, "queuedWire"), "Third successor must be queued before stopping");
                     if ("manual".equals(outcome)) {
@@ -294,8 +306,18 @@ final class PlayerActionRuntimeTransportTest {
                     }
                 }
                 controller.tick();
-                if (currentTick < expectedStopTick) { assertTrue(bridge.movement.forward(), "Released tick " + currentTick); movingTicks++; }
-                else assertFalse(bridge.movement.forward(), "Motion resumed after terminal tick " + currentTick);
+                if (detour) {
+                    if (bridge.movement.forward()) movingTicks++;
+                    if (currentTick >= 63) {
+                        Object reaction = events.get(events.size() - 1).measurements().get("resident_child_navigation_reaction");
+                        if (reaction instanceof Map<?, ?> measured) {
+                            sawDetourAlignment |= "navigation_align".equals(measured.get("local_reaction_code"));
+                            sawDetourAdvance |= "navigation_advance".equals(measured.get("local_reaction_code"));
+                        }
+                    }
+                } else if (currentTick < expectedStopTick) {
+                    assertTrue(bridge.movement.forward(), "Released tick " + currentTick); movingTicks++;
+                } else assertFalse(bridge.movement.forward(), "Motion resumed after terminal tick " + currentTick);
                 for (String lane : List.of("criticalDeliveryNetwork", "projectionDeliveryNetwork"))
                     ((ExecutorService) get(runtime, lane)).submit(() -> {}).get(5, TimeUnit.SECONDS);
                 if (currentTick == 0 || currentTick == 21 || currentTick == 42) {
@@ -338,8 +360,14 @@ final class PlayerActionRuntimeTransportTest {
                     assertNull(get(runtime, "activeEnvelope"));
                     assertNull(get(runtime, "temporalDeliveryState"));
                 }
+                if (detour && controller.state() == PlayerActionWorkflow.State.SUCCEEDED) break;
             }
-            assertEquals(expectedStopTick, movingTicks); assertEquals(3, polls.size());
+            if (detour) {
+                assertTrue(movingTicks >= 80, "The selected detour must follow measured root movement");
+                assertTrue(sawDetourAlignment, "The changed waypoint must align the native camera");
+                assertTrue(sawDetourAdvance, "The selected waypoint must advance after alignment");
+            } else assertEquals(expectedStopTick, movingTicks);
+            assertEquals(3, polls.size());
             if ("manual".equals(outcome)) {
                 assertEquals("forward_key_pressed", events.get(events.size() - 1).measurements().get("manual_input_reason"));
             }
@@ -368,7 +396,9 @@ final class PlayerActionRuntimeTransportTest {
                 assertEquals("plan:continuous:" + index, polls.get(index).get("predecessor_plan_id"));
                 assertEquals("root", polls.get(index).get("resident_action_request_id"));
             }
-            java.nio.file.Files.writeString(Path.of("build", lostThird ? "native-continuous-lost-third-deadline.json" : interrupted ? "native-continuous-" + outcome + ".json" : "native-continuous-runtime.json"),
+            java.nio.file.Files.writeString(Path.of("build", detour ? "native-continuous-detour-runtime.json" :
+                lostThird ? "native-continuous-lost-third-deadline.json" : interrupted ?
+                "native-continuous-" + outcome + ".json" : "native-continuous-runtime.json"),
                 HelixJson.stringifyIncludingNulls(Map.of("wires", wires, "polls", polls, "publications", publications,
                     "moving_ticks", movingTicks, "reconciliations", reconciliations.get(), "stop_tick", expectedStopTick, "live_acceptance", false)), StandardCharsets.UTF_8);
         } finally {

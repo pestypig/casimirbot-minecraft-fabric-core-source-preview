@@ -66,7 +66,7 @@ final class FabricSpatialSurvey {
         }
     }
 
-    private record ColumnOffset(int dx, int dz) {}
+    record ColumnOffset(int dx, int dz) {}
 
     record BuildSurface(
         BlockPos basePosition,
@@ -88,6 +88,7 @@ final class FabricSpatialSurvey {
         String requestedOrientation,
         String requestedRelativeSide,
         float requestedActorYawDegrees,
+        BlockPos requestedFocus,
         BlockPos requestedVerificationFrom,
         BlockPos requestedVerificationTo,
         String requestedExpectedBlock
@@ -130,6 +131,13 @@ final class FabricSpatialSurvey {
             ? requestedRelativeSide
             : null;
         BlockPos center = requestedCenter.immutable();
+        BlockPos focus = purpose.equals("build_planning") &&
+            requestedFocus != null &&
+            Math.abs(requestedFocus.getX() - center.getX()) <= horizontalRadius &&
+            Math.abs(requestedFocus.getZ() - center.getZ()) <= horizontalRadius &&
+            Math.abs(requestedFocus.getY() - center.getY()) <= 2
+                ? requestedFocus.immutable()
+                : center;
         BlockPos minimum = center.offset(
             -horizontalRadius,
             -verticalRadius,
@@ -224,23 +232,8 @@ final class FabricSpatialSurvey {
             0
         );
 
-        List<ColumnOffset> offsets = new ArrayList<>();
-        for (int dx = -horizontalRadius; dx <= horizontalRadius; dx++) {
-            for (int dz = -horizontalRadius; dz <= horizontalRadius; dz++) {
-                offsets.add(new ColumnOffset(dx, dz));
-            }
-        }
-        offsets.sort(
-            Comparator.comparingInt((ColumnOffset offset) ->
-                Math.max(Math.abs(offset.dx()), Math.abs(offset.dz()))
-            )
-                .thenComparingInt(offset ->
-                    Math.abs(offset.dx()) + Math.abs(offset.dz())
-                )
-                .thenComparingInt(ColumnOffset::dx)
-                .thenComparingInt(ColumnOffset::dz)
-        );
-
+        List<ColumnOffset> offsets = orderedOffsets(horizontalRadius,
+            focus.getX() - center.getX(), focus.getZ() - center.getZ());
         List<Map<String, Object>> columns = new ArrayList<>();
         int omittedRunCount = 0;
         for (ColumnOffset offset : offsets) {
@@ -360,6 +353,7 @@ final class FabricSpatialSurvey {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("purpose", purpose);
         details.put("center", position(center));
+        if (!focus.equals(center)) details.put("focus_position", position(focus));
         details.put("horizontal_radius", horizontalRadius);
         details.put("vertical_radius", verticalRadius);
         if (exactLength != null) details.put("requested_length", exactLength);
@@ -943,6 +937,31 @@ final class FabricSpatialSurvey {
             candidates.add(candidate);
         }
         return List.copyOf(candidates);
+    }
+
+    static List<ColumnOffset> orderedOffsets(int horizontalRadius,
+        int focusDx, int focusDz) {
+        List<ColumnOffset> offsets = new ArrayList<>();
+        for (int dx = -horizontalRadius; dx <= horizontalRadius; dx++) {
+            for (int dz = -horizontalRadius; dz <= horizontalRadius; dz++) {
+                offsets.add(new ColumnOffset(dx, dz));
+            }
+        }
+        offsets.sort(
+            Comparator.comparingInt((ColumnOffset offset) ->
+                Math.max(
+                    Math.abs(offset.dx() - focusDx),
+                    Math.abs(offset.dz() - focusDz)
+                )
+            )
+                .thenComparingInt(offset ->
+                    Math.abs(offset.dx() - focusDx) +
+                    Math.abs(offset.dz() - focusDz)
+                )
+                .thenComparingInt(ColumnOffset::dx)
+                .thenComparingInt(ColumnOffset::dz)
+        );
+        return offsets;
     }
 
     private static boolean isStrictMovementClearance(Cell cell) {

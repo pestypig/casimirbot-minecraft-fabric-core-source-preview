@@ -311,6 +311,145 @@ final class PlayerActionControllerTest {
     }
 
     @Test
+    void navigationProgressPublishesMeasuredReactionOnlyOnChangeOrHeartbeat() {
+        FakeBridge bridge = new FakeBridge();
+        List<WorkflowEvent> events = new ArrayList<>();
+        PlayerActionController controller = new PlayerActionController(bridge, events::add);
+        controller.start(request("navigate_to", Map.of(
+            "destination", Map.of("x", 0.0, "y", 64.0, "z", 8.0),
+            "arrival_radius", 0.25, "allow_sprint", false
+        ), ManualOverridePolicy.CANCEL));
+
+        for (int tick = 0; tick < 5; tick++) controller.tick();
+        List<WorkflowEvent> progress = events.stream()
+            .filter(event -> "workflow.progress".equals(event.eventType())).toList();
+        assertEquals(2, progress.size());
+        assertEquals("navigation_advance", progress.get(0).measurements().get("local_reaction_code"));
+        assertEquals("navigation_replan_soon", progress.get(1).measurements().get("local_reaction_code"));
+        assertEquals(4, progress.get(1).measurements().get("no_progress_ticks"));
+        assertEquals(4, progress.get(1).measurements().get("forward_no_progress_ticks"));
+        assertEquals(8.0, progress.get(1).measurements().get("distance_to_target_blocks"));
+        assertEquals(State.RUNNING, controller.state());
+
+        bridge.snapshot = snapshot(true, 0.0, 64.0, 2.0, false);
+        controller.tick();
+        progress = events.stream()
+            .filter(event -> "workflow.progress".equals(event.eventType())).toList();
+        assertEquals(3, progress.size());
+        assertEquals("navigation_advance", progress.get(2).measurements().get("local_reaction_code"));
+        assertEquals(0, progress.get(2).measurements().get("no_progress_ticks"));
+        assertEquals(6.0, progress.get(2).measurements().get("distance_to_target_blocks"));
+        assertEquals(2.0, progress.get(2).measurements().get("distance_blocks"));
+        assertEquals(true, progress.get(2).measurements().get("player_motion_performed"));
+    }
+
+    @Test
+    void navigationAlignmentDoesNotConsumeTheForwardStallBudget() {
+        FakeBridge bridge = new FakeBridge();
+        List<WorkflowEvent> events = new ArrayList<>();
+        PlayerActionController controller = new PlayerActionController(bridge, events::add);
+        controller.start(request("navigate_to", Map.of(
+            "destination", Map.of("x", 8.0, "y", 64.0, "z", 0.0),
+            "arrival_radius", 0.25, "allow_sprint", false
+        ), ManualOverridePolicy.CANCEL));
+
+        for (int tick = 0; tick < 8; tick++) {
+            bridge.snapshot = snapshotPose(true, 0, 64, 0, 0, 0, true, false);
+            controller.tick();
+            assertFalse(bridge.movement.forward());
+        }
+        assertEquals(1, events.stream().filter(event ->
+            "workflow.progress".equals(event.eventType())).count());
+        bridge.snapshot = snapshotPose(true, 0, 64, 0, -90, 0, true, false);
+        controller.tick();
+        assertTrue(bridge.movement.forward());
+        for (int tick = 0; tick < 4; tick++) controller.tick();
+        List<WorkflowEvent> progress = events.stream().filter(event ->
+            "workflow.progress".equals(event.eventType())).toList();
+        assertEquals(3, progress.size());
+        assertEquals("navigation_advance", progress.get(1).measurements().get("local_reaction_code"));
+        assertEquals("navigation_replan_soon", progress.get(2).measurements().get("local_reaction_code"));
+        assertEquals(4, progress.get(2).measurements().get("forward_no_progress_ticks"));
+        assertEquals(State.RUNNING, controller.state());
+    }
+
+    @Test
+    void navigationPublishesCollisionReactionBeforeItsNextPeriodicProgress() {
+        FakeBridge bridge = new FakeBridge();
+        List<WorkflowEvent> events = new ArrayList<>();
+        PlayerActionController controller = new PlayerActionController(bridge, events::add);
+        controller.start(request("navigate_to", Map.of(
+            "destination", Map.of("x", 0.0, "y", 64.0, "z", 8.0),
+            "arrival_radius", 0.25, "allow_sprint", false
+        ), ManualOverridePolicy.CANCEL));
+        controller.tick();
+        bridge.snapshot = new PlayerSnapshot(
+            true, 0, 64, 65.62, 0, 0, 0, 20, true, true, false, null
+        );
+        controller.tick();
+
+        List<WorkflowEvent> progress = events.stream()
+            .filter(event -> "workflow.progress".equals(event.eventType())).toList();
+        assertEquals(2, progress.size());
+        assertEquals("navigation_collision_jump", progress.get(1).measurements().get("local_reaction_code"));
+        assertEquals(true, progress.get(1).measurements().get("horizontal_collision"));
+        assertTrue(bridge.movement.jump());
+    }
+
+    @Test
+    void navigationSafetyInterruptsWhileStillAligning() {
+        FakeBridge bridge = new FakeBridge();
+        bridge.locomotionSafety = new LocomotionSafetyEnvelope.Check(
+            LocomotionSafetyEnvelope.Decision.refuse("locomotion_predicted_lava"),
+            Map.of("reason_code", "locomotion_predicted_lava")
+        );
+        List<WorkflowEvent> events = new ArrayList<>();
+        PlayerActionController controller = new PlayerActionController(bridge, events::add);
+        controller.start(request("navigate_to", Map.of(
+            "destination", Map.of("x", 8.0, "y", 64.0, "z", 0.0),
+            "arrival_radius", 0.25, "allow_sprint", false
+        ), ManualOverridePolicy.CANCEL));
+        controller.tick();
+
+        assertEquals(State.FAILED, controller.state());
+        assertEquals(0, bridge.lookCalls);
+        assertFalse(bridge.movement.forward());
+        assertTrue(bridge.released);
+        WorkflowEvent terminal = events.get(events.size() - 1);
+        assertEquals("navigation_safety_stop", terminal.measurements().get("local_reaction_code"));
+        assertEquals("locomotion_predicted_lava", terminal.measurements().get("reason_code"));
+        assertEquals(false, terminal.measurements().get("player_motion_performed"));
+    }
+
+    @Test
+    void residentNavigationReactionChangePublishesWithoutWaitingForHeartbeat() {
+        FakeBridge bridge = new FakeBridge();
+        List<WorkflowEvent> events = new ArrayList<>();
+        PlayerActionController controller = new PlayerActionController(bridge, events::add);
+        controller.start(request("execute_sequence", Map.of(), ManualOverridePolicy.CANCEL));
+        bridge.workflowStep = WorkflowStep.running(0.2, "resident moving", Map.of(
+            "resident_child_navigation_reaction", Map.of(
+                "node_id", "node:navigate", "local_reaction_code", "navigation_advance")));
+        controller.tick();
+        controller.tick();
+        assertEquals(1, events.stream().filter(event ->
+            "workflow.progress".equals(event.eventType())).count());
+
+        bridge.workflowStep = WorkflowStep.running(0.2, "resident reacting", Map.of(
+            "resident_child_navigation_reaction", Map.of(
+                "node_id", "node:navigate", "local_reaction_code", "navigation_collision_jump",
+                "horizontal_collision", true)));
+        controller.tick();
+        List<WorkflowEvent> progress = events.stream().filter(event ->
+            "workflow.progress".equals(event.eventType())).toList();
+        assertEquals(2, progress.size());
+        Map<?, ?> reaction = (Map<?, ?>) progress.get(1).measurements()
+            .get("resident_child_navigation_reaction");
+        assertEquals("navigation_collision_jump", reaction.get("local_reaction_code"));
+        assertEquals(true, reaction.get("horizontal_collision"));
+    }
+
+    @Test
     void nativeNavigationFailsClosedAfterMeasuredNonProgress() {
         FakeBridge bridge = new FakeBridge();
         List<WorkflowEvent> events = new ArrayList<>();

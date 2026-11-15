@@ -71,6 +71,22 @@ final class FabricCommandClassifierTest {
     void classifiesReadFormsOfOtherwiseMutatingRootsAsQueries() {
         assertEquals(
             new FabricCommandClassifier.Classification("query", "read_only"),
+            FabricCommandClassifier.classify("execute if block 12 70 -4 minecraft:stone")
+        );
+        assertEquals(
+            new FabricCommandClassifier.Classification("query", "read_only"),
+            FabricCommandClassifier.classify("execute unless block ~ ~-1 ~ modded:basalt[axis=y]")
+        );
+        assertEquals(
+            new FabricCommandClassifier.Classification("query", "read_only"),
+            FabricCommandClassifier.classify("execute in minecraft:overworld run execute if block 12 70 -4 minecraft:stone")
+        );
+        assertEquals(
+            new FabricCommandClassifier.Classification("world_build", "world_mutation"),
+            FabricCommandClassifier.classify("execute if block 12 70 -4 minecraft:stone run setblock 12 70 -4 minecraft:air")
+        );
+        assertEquals(
+            new FabricCommandClassifier.Classification("query", "read_only"),
             FabricCommandClassifier.classify("time query daytime")
         );
         assertEquals(

@@ -22,6 +22,12 @@ public final class CompanionFollowController {
         20L,
         200L
     );
+    /** Resident sessions use fresh loaded-world checks per action rather than
+     * imposing a numeric travel ceiling over the reviewed hour. */
+    public static final Profile RESIDENT_PROFILE = new Profile(
+        6.0D, 3.0D, Double.POSITIVE_INFINITY,
+        Double.POSITIVE_INFINITY, 1.0D, 5L, 4, 20L, 20L, 200L
+    );
 
     private final CompanionPresenceRuntime presence;
     private final SpikeCompanionEntity actor;
@@ -59,7 +65,8 @@ public final class CompanionFollowController {
         );
         String taskId = "task:c1:" + command.actionId();
         presence.queueTask(taskId);
-        session = new Session(command, action, taskId, currentTick);
+        session = new Session(command, action, taskId, currentTick,
+            actor.position());
 
         if (command.mode() == Mode.RELEASE) {
             return settle("completed", "released_by_semantic_action", currentTick);
@@ -80,6 +87,16 @@ public final class CompanionFollowController {
         }
         if (session.terminal()) {
             return snapshot(currentTick);
+        }
+        // A suspended path is a decision boundary. The resident worker must
+        // observe the obstruction and revise; ticking cannot silently start
+        // another path under the old command.
+        if (session.state == State.SUSPENDED) {
+            return snapshot(currentTick);
+        }
+        if (session.firstMotionTick == null && session.navigationStarts > 0
+            && actor.position().distanceToSqr(session.positionAtAdmit) > 0.0025D) {
+            session.firstMotionTick = currentTick;
         }
         CompanionPresenceRuntime.ActionCheck current = presence.checkAction(
             session.action,
@@ -127,6 +144,7 @@ public final class CompanionFollowController {
             session.outcome,
             session.reason,
             session.startedAtTick,
+            session.firstMotionTick,
             currentTick,
             session.ticksActive,
             session.pathRequests,
@@ -160,7 +178,7 @@ public final class CompanionFollowController {
             if (distance <= profile.stopDistance()) {
                 stopNavigation();
                 session.state = State.HOLDING;
-                session.noProgressTicks = 0L;
+                session.movementProgress.reset();
                 return snapshot(currentTick);
             }
         } else if (distance >= profile.startDistance()) {
@@ -290,13 +308,9 @@ public final class CompanionFollowController {
     }
 
     private boolean trackProgress(double distance) {
-        if (distance + 0.05D < session.lastProgressDistance) {
-            session.lastProgressDistance = distance;
-            session.noProgressTicks = 0L;
-            return false;
-        }
-        session.noProgressTicks++;
-        return session.noProgressTicks > profile.noProgressCeilingTicks();
+        return session.movementProgress.stalled(
+            actor.position(), distance, profile.noProgressCeilingTicks()
+        );
     }
 
     private Snapshot suspend(String reason, long currentTick) {
@@ -340,9 +354,6 @@ public final class CompanionFollowController {
     private void observeDistance(double distance) {
         session.minimumDistance = Math.min(session.minimumDistance, distance);
         session.maximumDistance = Math.max(session.maximumDistance, distance);
-        if (!Double.isFinite(session.lastProgressDistance)) {
-            session.lastProgressDistance = distance;
-        }
     }
 
     private void validateCommand(Command command, long currentTick) {
@@ -495,6 +506,7 @@ public final class CompanionFollowController {
         String outcome,
         String reason,
         long startedAtTick,
+        Long firstMotionTick,
         long observedAtTick,
         long ticksActive,
         int pathRequests,
@@ -521,6 +533,7 @@ public final class CompanionFollowController {
                 null,
                 "idle",
                 currentTick,
+                null,
                 currentTick,
                 0L,
                 0,
@@ -547,6 +560,8 @@ public final class CompanionFollowController {
         private final CompanionPresenceRuntime.ActionLease action;
         private final String taskId;
         private final long startedAtTick;
+        private final Vec3 positionAtAdmit;
+        private Long firstMotionTick;
         private State state = State.ADMITTED;
         private String outcome;
         private String reason = "admitted";
@@ -557,10 +572,9 @@ public final class CompanionFollowController {
         private int pathFailures;
         private int replans;
         private int consecutivePathFailures;
-        private long noProgressTicks;
+        private final CompanionMovementProgress movementProgress = new CompanionMovementProgress();
         private long lastPathRequestTick = Long.MIN_VALUE;
         private long lastTargetObservationTick;
-        private double lastProgressDistance = Double.POSITIVE_INFINITY;
         private double minimumDistance = Double.POSITIVE_INFINITY;
         private double maximumDistance = Double.NEGATIVE_INFINITY;
         private boolean moving;
@@ -570,12 +584,14 @@ public final class CompanionFollowController {
             Command command,
             CompanionPresenceRuntime.ActionLease action,
             String taskId,
-            long startedAtTick
+            long startedAtTick,
+            Vec3 positionAtAdmit
         ) {
             this.command = command;
             this.action = action;
             this.taskId = taskId;
             this.startedAtTick = startedAtTick;
+            this.positionAtAdmit = positionAtAdmit;
             this.lastTargetObservationTick = command.targetObservedAtTick();
         }
 

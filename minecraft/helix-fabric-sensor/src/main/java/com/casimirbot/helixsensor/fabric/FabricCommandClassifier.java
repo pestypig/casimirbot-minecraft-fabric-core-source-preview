@@ -79,6 +79,11 @@ final class FabricCommandClassifier {
         if ("data".equals(root) && lower.matches("^data\\s+get(?:\\s|$).*$")) {
             return new Classification("query", "read_only");
         }
+        // A terminal predicate measures one block. A nested `run` has already
+        // been classified by its actual command above.
+        if (lower.matches("^execute\\s+(?:if|unless)\\s+block\\s+\\S+\\s+\\S+\\s+\\S+\\s+\\S+$")) {
+            return new Classification("query", "read_only");
+        }
         if (
             "scoreboard".equals(root) &&
             (lower.contains(" players get ") || lower.endsWith(" players list"))

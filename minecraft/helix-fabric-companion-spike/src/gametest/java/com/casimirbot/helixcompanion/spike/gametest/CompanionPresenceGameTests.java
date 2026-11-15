@@ -21,14 +21,17 @@ public final class CompanionPresenceGameTests {
     public void c0A0VisibleIdentityRestartRotationAndCleanup(GameTestHelper helper) {
         CompanionPresenceRuntime.Profile profile = profile();
         long startTick = helper.getLevel().getGameTime();
-        for (int x = 0; x <= 5; x++) {
-            helper.setBlock(new BlockPos(x, 0, 1), Blocks.STONE);
-            helper.setBlock(new BlockPos(x, 1, 1), Blocks.AIR);
-            helper.setBlock(new BlockPos(x, 2, 1), Blocks.AIR);
+        // Give pathfinding a margin on both sides of the short route. The
+        // generated test structure boundary otherwise makes this depend on
+        // the surrounding random world terrain.
+        for (int x = 0; x <= 6; x++) for (int z = 0; z <= 4; z++) {
+            helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            for (int y = 1; y <= 4; y++)
+                helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
         }
         SpikeCompanionEntity firstActor = helper.spawn(
             HelixCompanionSpikeMod.SPIKE_COMPANION,
-            new BlockPos(1, 1, 1)
+            new BlockPos(2, 1, 2)
         );
         helper.runAfterDelay(2L, () -> {
         CompanionPresenceRuntime first = new CompanionPresenceRuntime(
@@ -41,7 +44,7 @@ public final class CompanionPresenceGameTests {
         );
         first.admit("actor-lease:c0-a0:1", "effect-lease:c0-a0:1");
 
-        BlockPos navigationTarget = helper.absolutePos(new BlockPos(4, 1, 1));
+        BlockPos navigationTarget = helper.absolutePos(new BlockPos(4, 1, 2));
         awaitNativeNavigation(helper, first, firstActor, navigationTarget, 20, () -> {
         ChunkPos claimedChunk = firstActor.chunkPosition();
         first.claimChunk(claimedChunk);

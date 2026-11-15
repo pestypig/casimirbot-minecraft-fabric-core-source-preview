@@ -1,3 +1,16 @@
+## Consolidated .83 source checkpoint
+
+The [frozen selected-source inventory](SOURCE_FREEZE_DESKTOP_ALPHA83.json) pins 249 selected paths to canonical commit `7e5414c4b2eaac794f8cb0a46bfa53570631c68a`, with exact export hashes and any declared transformations or exceptions. Earlier candidate notes below are historical preparation evidence. Existing omitted-dependency and license notices remain in force. This source-only checkpoint does not establish signed-desktop, website, scientific or live-game acceptance.
+
+> Private working-copy proposal — not published. This checkout adds/updates
+> 117 runtime Java files for the Friends mod release review. See
+> [the candidate addendum](SOURCE_ADDENDUM_FRIENDS_MODS_CANDIDATE.json) for exact
+> canonical/export hashes and CRLF-to-LF transformations. The final canonical
+> source commit has not been frozen. Listed paths supersede the older inventory
+> only in this proposed checkout; the current Java addendum below also refreshes 16 test/player-agent paths.
+> Build files and resources remain omitted; this is not a buildable mod kit.
+> No game action, installed client, or GPT Live qualification is claimed.
+
 # CasimirBot Minecraft Fabric/core Java source preview
 
 This MIT-licensed, source-only preview contains 192 selected first-party Java files from the Fabric player-agent, Fabric sensor, companion experiment, and connector core at private platform commit `44fcc3793d041228c565edcc9d79e13f19aa541e`. The [exact source inventory](SOURCE_SELECTION.json) records every canonical Git blob's SHA-256 and byte length. Its clean history excludes the historical platform commits and current in-progress worktree.
@@ -7,3 +20,12 @@ The source illustrates separate world-observation/authority and selected-player 
 Minecraft, Fabric, and other imported APIs are obtained separately and keep their own terms; see [upstream and trademark notices](THIRD_PARTY_NOTICES.md). This preview does not include or license game assets or imply Mojang, Microsoft, or FabricMC endorsement. Paper-specific source remains outside the preview pending separate license review.
 
 The MIT license applies to the selected first-party Java source in this repository. It does not license or include Minecraft, Fabric, Paper, or other upstream code, binaries, assets, or trademarks. Use of a later installed or commercial offering requires a separate review of its actual behavior and current upstream terms.
+
+
+## Current Java reconciliation proposal
+
+`SOURCE_ADDENDUM_CURRENT_JAVA_RECONCILIATION.json` refreshes 16 already selected Java files and records exact canonical/export hashes. It covers measured navigation reactions and regression tests for pairing, command boundaries, probes and inventory persistence. One test uses a synthetic world name in place of a private save-folder literal.
+
+The separate Player Agent remains pilot source and is not included in the two-JAR Sensor/Companion download proposal. Opt-in model/broker integration fixtures are not evidence of an attended Minecraft or GPT Live session. Existing MIT and upstream notices still apply; no game assets, world data, binaries, build caches or private repository history are included. This proposal is unpublished and does not promise a standalone build.
+
+The current canonical Connector Core, Fabric Sensor and Player Agent module checks pass 490 unit tests, with 13 optional broker/model integration tests skipped. The earlier 59-pass isolated Companion GameTest run has unchanged source inputs and reverified evidence. These checks do not establish attended gameplay or GPT Live acceptance, and the source preview remains non-standalone.

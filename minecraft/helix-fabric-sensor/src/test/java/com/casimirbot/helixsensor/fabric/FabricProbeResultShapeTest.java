@@ -65,6 +65,25 @@ final class FabricProbeResultShapeTest {
     }
 
     @Test
+    void companionRegionRequiresEveryCellAndCompletePalette() {
+        Map<String, Object> complete = Map.of(
+            "columns_complete", true, "palette_complete", true,
+            "sample_count", 245, "omitted_run_count", 0,
+            "horizontal_radius", 3, "vertical_radius", 2,
+            "columns", java.util.Collections.nCopies(49, Map.of()));
+        assertTrue(FabricProbeExecutor.companionRegionComplete(complete));
+        Map<String, Object> changed = new java.util.HashMap<>(complete);
+        changed.put("columns_complete", false);
+        assertFalse(FabricProbeExecutor.companionRegionComplete(changed));
+        changed.put("columns_complete", true);
+        changed.put("sample_count", 244);
+        assertFalse(FabricProbeExecutor.companionRegionComplete(changed));
+        changed.put("sample_count", 245);
+        changed.put("palette_complete", false);
+        assertFalse(FabricProbeExecutor.companionRegionComplete(changed));
+    }
+
+    @Test
     void structureVerificationSummaryDistinguishesMatchMismatchAndMissingEvidence() {
         assertTrue(
             FabricProbeExecutor.spatialRegionSummary(

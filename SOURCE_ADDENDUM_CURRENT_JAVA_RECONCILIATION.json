@@ -1,0 +1,154 @@
+{
+  "observed_at": "2026-11-15T05:45:32.886514+00:00",
+  "status": "reviewed unpublished proposal; 490 unit tests pass, 13 opt-in integration tests skipped",
+  "public_base_head": "e5964a40e7923f0c7b9f5be775ade9dfed891904",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "canonical_frozen_source_commit": null,
+  "scope": "16 existing selected Java paths: 2 Player Agent runtime files, 11 unit-test files and 3 Companion GameTest files.",
+  "review": [
+    "Navigation measurement publication is bounded to local measured facts; safety checks now run during alignment as well as forward motion. Existing scope/grant enforcement is not bypassed.",
+    "Added regression tests cover reaction transitions, hazards, command-dispatch origin, source pairing, bounded probes and inventory serialization/custody.",
+    "Fixture account/world/source/decision values are synthetic except a world-folder literal transformed for export; optional broker/model fixtures remain explicit opt-in tests.",
+    "New imports are existing first-party Connector Core classes, official Minecraft API references and JUnit assertions. No third-party implementation or game asset copied.",
+    "All 88 Companion GameTest/build inputs match the retained 59-pass isolated test run. This does not qualify attended play."
+  ],
+  "new_imports": [
+    "com.casimirbot.helixsensor.HelixHttpClient",
+    "com.casimirbot.helixsensor.HelixJson",
+    "com.casimirbot.helixsensor.pairing.ConnectorPairingClient",
+    "net.minecraft.nbt.CompoundTag",
+    "net.minecraft.util.ProblemReporter",
+    "net.minecraft.world.level.storage.TagValueInput",
+    "net.minecraft.world.level.storage.TagValueOutput",
+    "static org.junit.jupiter.api.Assertions.assertThrows"
+  ],
+  "new_omitted_dependencies": [],
+  "rights": "Existing selected first-party Java source; retain MIT and third-party notices. Game APIs and test tooling are external, not licensed by this export.",
+  "limits": [
+    "Source-only proposal: build files/resources/dependencies remain omitted; no standalone build promise.",
+    "Separate Player Agent pilot source is not included in the two-JAR Sensor/Companion distribution.",
+    "No new game action, pairing, provider model run, public deployment or publication.",
+    "Public source commit freeze, matching downloads and attended GPT Live handoff remain pending."
+  ],
+  "files": [
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/gametest/java/com/casimirbot/helixcompanion/spike/gametest/CompanionFollowGameTests.java",
+      "canonical_sha256": "79343ccd4976a6106f507bf562e4432dcf5be9444d9a7e1101e673cca762343b",
+      "export_sha256": "79343ccd4976a6106f507bf562e4432dcf5be9444d9a7e1101e673cca762343b",
+      "previous_export_sha256": "40019cdca17bbe27ed8a3678e5e3156e838d40d646c3d2aa24b16ec21e573bc9",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/gametest/java/com/casimirbot/helixcompanion/spike/gametest/CompanionInventoryCustodyGameTests.java",
+      "canonical_sha256": "72a48ee27d40f669885d6dfab9768828aadd87006e3f7ee03744b7344cfab7e7",
+      "export_sha256": "72a48ee27d40f669885d6dfab9768828aadd87006e3f7ee03744b7344cfab7e7",
+      "previous_export_sha256": "146cf5c13bae4f091e57affcc3079fb07b4d6a96e9059e18f0272fe0715df3fe",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/gametest/java/com/casimirbot/helixcompanion/spike/gametest/CompanionPresenceGameTests.java",
+      "canonical_sha256": "efbe58c807f6f66cedcf898dfb27bb091889617ed2d47b74303a658540c9f5ff",
+      "export_sha256": "efbe58c807f6f66cedcf898dfb27bb091889617ed2d47b74303a658540c9f5ff",
+      "previous_export_sha256": "e44295c7227cc6489ce6bba40a49bc9ef1326a62426abac698a1153e66ba2dcf",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "minecraft/helix-fabric-player-agent/src/main/java/com/casimirbot/helixplayer/fabric/FluidSequenceEngine.java",
+      "canonical_sha256": "4aa18921c778ffe44653b0cea5a57b0bfa891e6aab373e92ef72ab16838350ee",
+      "export_sha256": "4aa18921c778ffe44653b0cea5a57b0bfa891e6aab373e92ef72ab16838350ee",
+      "previous_export_sha256": "02b9a57d130a44c9629b9254b08ee6b55422013a464765b89034f89b13dd5227",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "minecraft/helix-fabric-player-agent/src/main/java/com/casimirbot/helixplayer/fabric/PlayerActionController.java",
+      "canonical_sha256": "15495bb6c1bd9ef97649b642734aedabbf167d3affa8ad70d4c091dc219afc16",
+      "export_sha256": "15495bb6c1bd9ef97649b642734aedabbf167d3affa8ad70d4c091dc219afc16",
+      "previous_export_sha256": "c2a56bcf18f77686106016e0726ff578bd1598b7008c0930355bde5cd58583da",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "minecraft/helix-fabric-player-agent/src/test/java/com/casimirbot/helixplayer/fabric/FluidSequenceEngineTest.java",
+      "canonical_sha256": "81e345ae72e1e098a825896ab9672dbee442a3a1d308cfee78b15df0a7956ca5",
+      "export_sha256": "81e345ae72e1e098a825896ab9672dbee442a3a1d308cfee78b15df0a7956ca5",
+      "previous_export_sha256": "d1fb8960dcff86a86c52c1db57e8873bdb5a2d92c5f498093185ae4d98011ad2",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "minecraft/helix-fabric-player-agent/src/test/java/com/casimirbot/helixplayer/fabric/PlayerActionControllerTest.java",
+      "canonical_sha256": "ec714f4c3cfe99b6b70b8f59ca2a7f50a5f7aefecba2e13f10e177148c7e04a6",
+      "export_sha256": "ec714f4c3cfe99b6b70b8f59ca2a7f50a5f7aefecba2e13f10e177148c7e04a6",
+      "previous_export_sha256": "dafeb583650648ef15e9a226c9f35d8fa6479c255650d6dcfcd3ec2c51c2d188",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "minecraft/helix-fabric-player-agent/src/test/java/com/casimirbot/helixplayer/fabric/PlayerActionRuntimeTransportTest.java",
+      "canonical_sha256": "49bc4658891ccb389d74178654526f61701fb3cc0ffa28bd5094eb62421db08d",
+      "export_sha256": "47292ff75d74fec8665aec9718f8228c1ee555228e4c9369b9d0b349112072d0",
+      "previous_export_sha256": "50ddd4b0894d44109e11d44c2cfc7a3ad145a7ae4ccd44333808b4fcaf62df46",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/test/java/com/casimirbot/helixsensor/fabric/FabricCommandClassifierTest.java",
+      "canonical_sha256": "820d87048cbd85e8bd05e666a541a8ef856f625d48ab65d46efbf833c662b79c",
+      "export_sha256": "820d87048cbd85e8bd05e666a541a8ef856f625d48ab65d46efbf833c662b79c",
+      "previous_export_sha256": "503dce9140fd187393bb9995da2c9ebd1f3d360334407a4b5b902d1d55e796a4",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/test/java/com/casimirbot/helixsensor/fabric/FabricConnectorManagementBoundaryTest.java",
+      "canonical_sha256": "8214966250f9cfddf764133f255679a7265f4d603286237b61a9083931b04d2d",
+      "export_sha256": "8214966250f9cfddf764133f255679a7265f4d603286237b61a9083931b04d2d",
+      "previous_export_sha256": "a1d95ede845d2de5bd9bd22df52d082db439326be0533f828b78d9838127519e",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/test/java/com/casimirbot/helixsensor/fabric/FabricManifestContractTest.java",
+      "canonical_sha256": "541de671310999f0e5afbb95057c7988d7888eec62b7dbf8d881ab791df6f452",
+      "export_sha256": "541de671310999f0e5afbb95057c7988d7888eec62b7dbf8d881ab791df6f452",
+      "previous_export_sha256": "121dc1163bf0ef4be07ea2d68fe1d28d3b57795f0ea9fbcdf16ce0ca8a71b97a",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/test/java/com/casimirbot/helixsensor/fabric/FabricProbeResultShapeTest.java",
+      "canonical_sha256": "9c8757ff0c8afa15d9ca5f88f2c642ef93950dcf23498120f65a3651cd897ebe",
+      "export_sha256": "9c8757ff0c8afa15d9ca5f88f2c642ef93950dcf23498120f65a3651cd897ebe",
+      "previous_export_sha256": "b4094ac10d42c69fa034fca54ca2e00f9b4807923efcfa33c80285df82d17353",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/test/java/com/casimirbot/helixsensor/fabric/FabricSensorConfigLoaderTest.java",
+      "canonical_sha256": "639b3f3e1584fb6313adadacb95d41997b3decb9b3fe53bc75621d543c8764c0",
+      "export_sha256": "639b3f3e1584fb6313adadacb95d41997b3decb9b3fe53bc75621d543c8764c0",
+      "previous_export_sha256": "e5b73121cc2fe0274df5ef921d776303bbc70955739b9d91a1fd1f27581d5910",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/test/java/com/casimirbot/helixsensor/fabric/FabricSpatialSurveyTest.java",
+      "canonical_sha256": "988fb888131ed975182de0f6224e11c9d2e0c63a85ee30e78d13f9af1aa95201",
+      "export_sha256": "988fb888131ed975182de0f6224e11c9d2e0c63a85ee30e78d13f9af1aa95201",
+      "previous_export_sha256": "0318eda034037d80e6050f3e5e1358d6321a19526d9ffb8e5350c5c0e874d811",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "minecraft/helix-minecraft-connector-core/src/test/java/com/casimirbot/helixsensor/HelixHttpClientSchedulingTest.java",
+      "canonical_sha256": "ec925752861c057c682a03f63a77a584098e41a6529001f77ee479f4d1b7a37c",
+      "export_sha256": "ec925752861c057c682a03f63a77a584098e41a6529001f77ee479f4d1b7a37c",
+      "previous_export_sha256": "8a8fef6a447480fa1eb03249f4d2e204eec70527a06c993dada6a2b824cd0b1e",
+      "transformation": "CRLF to LF only"
+    },
+    {
+      "path": "minecraft/helix-minecraft-connector-core/src/test/java/com/casimirbot/helixsensor/pairing/ConnectorPairingClientTest.java",
+      "canonical_sha256": "73f523af3d691a31af587fd7ede2fbca476665a7440d11a1ad2b1fafcaeb47bf",
+      "export_sha256": "5472285f3d36831b972a253dd9a80a2a924e9583d9f3b956d57f7dcc8e9fd88d",
+      "previous_export_sha256": "da66cfe8902f15f7e2b0e523924d5014fe7fa918b51b614c0875edce937bfeb1",
+      "transformation": "CRLF to LF; two private world-folder literals replaced with a synthetic world name preserving spaces and punctuation"
+    }
+  ],
+  "validation": {
+    "unit_passed": 490,
+    "optional_integration_skipped": 13,
+    "companion_gametests": 59,
+    "companion_gametest_evidence": "Retained isolated run; all 88 current source/build inputs and log/evidence hashes reverified. Not rerun in this checkpoint.",
+    "scope": "Canonical full module test compilation and unit execution. Public source-only selection omits build infrastructure and is not a standalone build."
+  }
+}

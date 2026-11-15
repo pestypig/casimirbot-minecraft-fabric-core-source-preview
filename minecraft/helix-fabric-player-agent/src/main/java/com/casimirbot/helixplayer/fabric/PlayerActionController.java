@@ -41,6 +41,10 @@ public final class PlayerActionController {
     private Float lookTargetPitch;
     private double navigationClosestDistance;
     private int navigationNoProgressTicks;
+    private int navigationForwardNoProgressTicks;
+    private boolean navigationForwardCommanded;
+    private String navigationReactionCode;
+    private String lastResidentChildReactionKey;
     private boolean oneShotAttempted;
     private int interactionAttemptCount;
     private HandObservation interactionHandBefore = HandObservation.unavailable();
@@ -114,6 +118,10 @@ public final class PlayerActionController {
         lookTargetPitch = null;
         navigationClosestDistance = Double.POSITIVE_INFINITY;
         navigationNoProgressTicks = 0;
+        navigationForwardNoProgressTicks = 0;
+        navigationForwardCommanded = false;
+        navigationReactionCode = null;
+        lastResidentChildReactionKey = null;
         oneShotAttempted = false;
         interactionAttemptCount = 0;
         interactionHandBefore = HandObservation.unavailable();
@@ -455,18 +463,25 @@ public final class PlayerActionController {
             );
             return;
         }
-        if (distance + 0.02 < navigationClosestDistance) {
+        boolean improved = distance + 0.02 < navigationClosestDistance;
+        if (improved) {
             navigationClosestDistance = distance;
             navigationNoProgressTicks = 0;
         } else {
             navigationNoProgressTicks++;
         }
+        // Camera alignment is not a failed movement attempt. Count only ticks
+        // following an actual forward command so a short maneuver can signal
+        // a blocked route before its admitted runway expires.
+        navigationForwardNoProgressTicks = improved || !navigationForwardCommanded
+            ? 0 : navigationForwardNoProgressTicks + 1;
         if (actionTicks > 20 && navigationNoProgressTicks >= 40) {
             lastMeasurements = Map.of(
                 "distance_blocks", distance,
                 "closest_distance_blocks", navigationClosestDistance,
                 "arrival_radius", radius,
                 "no_progress_ticks", navigationNoProgressTicks,
+                "local_reaction_code", "navigation_stalled",
                 "final_x", snapshot.x(),
                 "final_y", snapshot.y(),
                 "final_z", snapshot.z()
@@ -481,44 +496,45 @@ public final class PlayerActionController {
         double horizontalDistance = Math.sqrt(dx * dx + dz * dz);
         float desiredYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
         float yawError = Math.abs(wrapDegrees(desiredYaw - snapshot.yaw()));
+        // A changing hazard must interrupt the maneuver even while the camera
+        // is still aligning and no forward input is currently asserted.
+        LocomotionSafetyEnvelope.Check safety = bridge.checkLocomotionSafety(
+            x, z, 6.0, false
+        );
+        if (!safety.decision().admitted()) {
+            double traveledX = snapshot.x() - actionStartX;
+            double traveledY = snapshot.y() - actionStartY;
+            double traveledZ = snapshot.z() - actionStartZ;
+            double traveledDistance = Math.sqrt(
+                traveledX * traveledX + traveledY * traveledY + traveledZ * traveledZ
+            );
+            Map<String, Object> measurements = new LinkedHashMap<>(safety.measurements());
+            measurements.put("distance_blocks", traveledDistance);
+            measurements.put("distance_to_target_blocks", distance);
+            measurements.put("no_progress_ticks", navigationNoProgressTicks);
+            measurements.put("forward_no_progress_ticks", navigationForwardNoProgressTicks);
+            measurements.put("local_reaction_code", "navigation_safety_stop");
+            measurements.put("final_x", snapshot.x());
+            measurements.put("final_y", snapshot.y());
+            measurements.put("final_z", snapshot.z());
+            measurements.put("player_motion_performed", traveledDistance >= 0.01);
+            lastMeasurements = Map.copyOf(measurements);
+            settle(State.FAILED, "workflow.failed",
+                "Native navigation stopped because the local safety envelope refused the next step.");
+            return;
+        }
         bridge.lookAt(x, y, z, 18.0F);
+        String reaction = yawError > 12.0F || horizontalDistance <= radius
+            ? "navigation_align"
+            : snapshot.horizontalCollision() && snapshot.onGround()
+                ? "navigation_collision_jump"
+                : navigationForwardNoProgressTicks >= 4
+                    ? "navigation_replan_soon"
+                    : "navigation_advance";
         if (yawError > 12.0F || horizontalDistance <= radius) {
             bridge.applyMovement(MovementInput.released());
+            navigationForwardCommanded = false;
         } else {
-            LocomotionSafetyEnvelope.Check safety = bridge.checkLocomotionSafety(
-                x,
-                z,
-                6.0,
-                false
-            );
-            if (!safety.decision().admitted()) {
-                double traveledX = snapshot.x() - actionStartX;
-                double traveledY = snapshot.y() - actionStartY;
-                double traveledZ = snapshot.z() - actionStartZ;
-                double traveledDistance = Math.sqrt(
-                    traveledX * traveledX +
-                    traveledY * traveledY +
-                    traveledZ * traveledZ
-                );
-                Map<String, Object> measurements = new LinkedHashMap<>(
-                    safety.measurements()
-                );
-                measurements.put("distance_blocks", traveledDistance);
-                measurements.put("final_x", snapshot.x());
-                measurements.put("final_y", snapshot.y());
-                measurements.put("final_z", snapshot.z());
-                measurements.put(
-                    "player_motion_performed",
-                    traveledDistance >= 0.01
-                );
-                lastMeasurements = Map.copyOf(measurements);
-                settle(
-                    State.FAILED,
-                    "workflow.failed",
-                    "Native navigation stopped before asserting forward control because the local safety envelope refused the next step."
-                );
-                return;
-            }
             bridge.applyMovement(new MovementInput(
                 true,
                 false,
@@ -528,8 +544,33 @@ public final class PlayerActionController {
                 bool(active.arguments(), "allow_sprint") &&
                     distance > Math.max(3.0, radius + 1.5)
             ));
+            navigationForwardCommanded = true;
         }
-        if (actionTicks == 1 || actionTicks % 20 == 0) {
+        // Publish a compact measured reaction on a state transition, not a
+        // speculative future-tick script or an event on every game tick.
+        boolean reactionChanged = !reaction.equals(navigationReactionCode);
+        navigationReactionCode = reaction;
+        double traveledX = snapshot.x() - actionStartX;
+        double traveledY = snapshot.y() - actionStartY;
+        double traveledZ = snapshot.z() - actionStartZ;
+        double traveledDistance = Math.sqrt(
+            traveledX * traveledX + traveledY * traveledY + traveledZ * traveledZ
+        );
+        Map<String, Object> measurements = new LinkedHashMap<>(lastMeasurements);
+        measurements.put("distance_blocks", traveledDistance);
+        measurements.put("distance_to_target_blocks", distance);
+        measurements.put("closest_distance_blocks", navigationClosestDistance);
+        measurements.put("arrival_radius", radius);
+        measurements.put("no_progress_ticks", navigationNoProgressTicks);
+        measurements.put("forward_no_progress_ticks", navigationForwardNoProgressTicks);
+        measurements.put("local_reaction_code", reaction);
+        measurements.put("horizontal_collision", snapshot.horizontalCollision());
+        measurements.put("player_motion_performed", traveledDistance >= 0.01);
+        measurements.put("final_x", snapshot.x());
+        measurements.put("final_y", snapshot.y());
+        measurements.put("final_z", snapshot.z());
+        lastMeasurements = Map.copyOf(measurements);
+        if (reactionChanged || actionTicks % 20 == 0) {
             double initialBound = Math.max(
                 radius + 1.0,
                 numberOr(active.arguments(), "initial_distance", distance)
@@ -1448,6 +1489,15 @@ public final class PlayerActionController {
             currentHandoffs.longValue() > (lastMeasurements.get("resident_handoff_count") instanceof Number previousHandoffs
                 ? previousHandoffs.longValue() : 0L);
         lastMeasurements = step.measurements();
+        boolean residentReactionChanged = false;
+        Object childReaction = lastMeasurements.get("resident_child_navigation_reaction");
+        if ("execute_sequence".equals(active.actionKind()) && childReaction instanceof Map<?, ?> measured &&
+            measured.get("node_id") instanceof String nodeId &&
+            measured.get("local_reaction_code") instanceof String reactionCode) {
+            String reactionKey = nodeId + ":" + reactionCode;
+            residentReactionChanged = !reactionKey.equals(lastResidentChildReactionKey);
+            lastResidentChildReactionKey = reactionKey;
+        }
         switch (step.status()) {
             case SUCCEEDED -> {
                 if (temporalStabilizing) {
@@ -1458,7 +1508,7 @@ public final class PlayerActionController {
             }
             case FAILED -> settle(State.FAILED, "workflow.failed", step.summary());
             case RUNNING -> {
-                if (residentHandoff || actionTicks == 1 || actionTicks % 20 == 0) {
+                if (residentHandoff || residentReactionChanged || actionTicks == 1 || actionTicks % 20 == 0) {
                     emit(
                         "workflow.progress",
                         step.progressFraction(),

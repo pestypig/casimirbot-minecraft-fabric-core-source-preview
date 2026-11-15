@@ -32,19 +32,19 @@ public final class FabricSnapshotBuilder {
     ) {
         String now = Instant.now().toString();
         List<Map<String, Object>> events = new ArrayList<>();
-        String latestId = null;
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+        List<ServerPlayer> players = server.getPlayerList().getPlayers();
+        Map<String, Object> serverSnapshot = sourceSnapshot(
+            server,
+            config,
+            sourceTick,
+            now,
+            players.size()
+        );
+        String latestId = String.valueOf(serverSnapshot.get("snapshot_id"));
+        events.add(worldEvent(serverSnapshot, config));
+        for (ServerPlayer player : players) {
             Map<String, Object> snapshot = playerSnapshot(
                 player,
-                config,
-                sourceTick,
-                now
-            );
-            latestId = String.valueOf(snapshot.get("snapshot_id"));
-            events.add(worldEvent(snapshot, config));
-        }
-        if (events.isEmpty()) {
-            Map<String, Object> snapshot = sourceSnapshot(
                 config,
                 sourceTick,
                 now
@@ -68,8 +68,21 @@ public final class FabricSnapshotBuilder {
         String actorLabel = player.getGameProfile().getName();
         String actorId = FabricProbeExecutor.canonicalActorId(actorLabel);
         List<Map<String, Object>> items = inventoryItems(player, config);
+        var freshSounds = FabricClientHeardSoundBridge
+            .fresh(player.getUUID(), player.level().getGameTime(),
+                System.currentTimeMillis(), FabricProbeExecutor.dimension(player));
+        List<Map<String, Object>> heardSounds = freshSounds.stream()
+            .skip(Math.max(0, freshSounds.size() - 4)).map(cue -> Map.<String, Object>of(
+                "sound_event_id", cue.soundEventId(),
+                "subtitle_key", cue.subtitleKey(),
+                "client_game_tick", cue.clientGameTick(),
+                "received_server_tick", cue.receivedServerTick(),
+                "heard_at", Instant.ofEpochMilli(cue.receivedAtMs()).toString(),
+                "sensor_scope", "player_observable"
+            )).toList();
         Map<String, Object> actorState = Map.ofEntries(
             Map.entry("sensor_scope", "player_observable"),
+            Map.entry("heard_sounds", heardSounds),
             Map.entry("health", round(player.getHealth())),
             Map.entry("max_health", round(player.getMaxHealth())),
             Map.entry("food_level", player.getFoodData().getFoodLevel()),
@@ -189,8 +202,11 @@ public final class FabricSnapshotBuilder {
                     false,
                     "platform",
                     "fabric",
+                    // Mod inventory is static host metadata, not a nearby
+                    // observation. Repeating it for every player can bury
+                    // scene changes in every event batch.
                     "loaded_mods",
-                    loadedMods(),
+                    List.of(),
                     "mechanics_state",
                     FabricMechanicsStateReader.read(player.getServer())
                 )
@@ -213,15 +229,18 @@ public final class FabricSnapshotBuilder {
     }
 
     private static Map<String, Object> sourceSnapshot(
+        MinecraftServer server,
         HelixSensorConfig config,
         long sourceTick,
-        String now
+        String now,
+        int activePlayerCount
     ) {
         Map<String, Object> actorState = Map.of(
-            "sensor_scope",
-            "sensor_observable",
-            "active_player_count",
-            0
+            "sensor_scope", "sensor_observable",
+            "active_player_count", activePlayerCount,
+            "day_time_tick", Math.floorMod(server.overworld().getDayTime(), 24000L),
+            "weather", server.overworld().isThundering() ? "thunder"
+                : server.overworld().isRaining() ? "rain" : "clear"
         );
         Map<String, Object> inventoryState = Map.of(
             "sensor_scope",
@@ -298,6 +317,8 @@ public final class FabricSnapshotBuilder {
         snapshot.putAll(sections);
         snapshot.put("section_hashes", sectionHashes(sections));
         snapshot.put("changed_sections", List.copyOf(sections.keySet()));
+        // Keep recurring scene events bounded. The full mod list is available
+        // only in the empty-server probe, not in a player's nearby scene.
         snapshot.put(
             "domain_specific",
             Map.of(
@@ -308,7 +329,7 @@ public final class FabricSnapshotBuilder {
                     "platform",
                     "fabric",
                     "loaded_mods",
-                    loadedMods(),
+                    activePlayerCount == 0 ? loadedMods() : List.of(),
                     "mechanics_state",
                     Map.of()
                 )
@@ -370,7 +391,10 @@ public final class FabricSnapshotBuilder {
             .getEntities(
                 player,
                 player.getBoundingBox().inflate(radius, radius / 2.0d, radius),
-                entity -> entity != player
+                // Other players have their own independently released snapshots.
+                // Do not smuggle their presence or names through this player's
+                // nearby-entity observation.
+                entity -> entity != player && !(entity instanceof ServerPlayer)
             )
             .stream()
             .sorted((left, right) ->

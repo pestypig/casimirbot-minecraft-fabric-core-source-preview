@@ -1,0 +1,953 @@
+{
+  "schema": "casimirbot.minecraft_runtime_source_review.v1",
+  "status": "private_worktree_candidate_not_published",
+  "public_base_head": "e5964a40e7923f0c7b9f5be775ade9dfed891904",
+  "canonical_base_commit": "2113d0e7547b018220da38d6adc4f36b5718fcd4",
+  "canonical_frozen_source_commit": null,
+  "scope": "117 runtime Java files mapped from the private sensor and Companion mod candidate, including nested connector core",
+  "precedence": "For the paths listed here, these proposed bytes supersede SOURCE_SELECTION.json. Other legacy files retain their original pinned provenance.",
+  "limits": [
+    "Exact canonical commit and release approval pending",
+    "No private Git history exported",
+    "Source-only: no compiled mods, build files, resources, dependencies, profiles, keys or world data",
+    "Remaining legacy test/player-agent source is not synchronized; no standalone build or gameplay acceptance claim"
+  ],
+  "files": [
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/BoundedPacketSinkConnection.java",
+      "canonical_sha256": "34ec1299a646d3ab72cd2902741a427a57a21eb658dcd28cf991fbb878f45549",
+      "export_sha256": "34ec1299a646d3ab72cd2902741a427a57a21eb658dcd28cf991fbb878f45549",
+      "bytes": 1496,
+      "transformation": "identity",
+      "previous_inventory_sha256": "34ec1299a646d3ab72cd2902741a427a57a21eb658dcd28cf991fbb878f45549"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionActorPreparationInbox.java",
+      "canonical_sha256": "e19ecf55fee901b323c1e782d2cf3b81f091f3b8ac7eda5f9b9d35efefcbde7a",
+      "export_sha256": "e19ecf55fee901b323c1e782d2cf3b81f091f3b8ac7eda5f9b9d35efefcbde7a",
+      "bytes": 4071,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionActorPreparationPump.java",
+      "canonical_sha256": "9e3200343fc591c0528a0019d5ca349a6a48900bbdbf5e6b66eca9b7322a9a17",
+      "export_sha256": "9e3200343fc591c0528a0019d5ca349a6a48900bbdbf5e6b66eca9b7322a9a17",
+      "bytes": 16396,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionFollowController.java",
+      "canonical_sha256": "2778659a311c2a0a544c72200c1204da8178913af4f30518c89269bb8f8e02e7",
+      "export_sha256": "2778659a311c2a0a544c72200c1204da8178913af4f30518c89269bb8f8e02e7",
+      "bytes": 20700,
+      "transformation": "identity",
+      "previous_inventory_sha256": "96d277687e90f952882e5b2f8a88813483ddd394f82b32a8e240d983a4e90c20"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionInventoryCustody.java",
+      "canonical_sha256": "67e864511f0d983c97b1b317e88e5de533f67f6d4407893f8eba85ccf513ef92",
+      "export_sha256": "67e864511f0d983c97b1b317e88e5de533f67f6d4407893f8eba85ccf513ef92",
+      "bytes": 33413,
+      "transformation": "identity",
+      "previous_inventory_sha256": "9c10850672f51dc0df87ec5859337fe3d093b717dbabf49e0f75f3d8f619603e"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionLocalBridgeClient.java",
+      "canonical_sha256": "9c7476153e54c6d5cf185bc64ae55ed92077643e2d3a6720511e5f0f71822f64",
+      "export_sha256": "9c7476153e54c6d5cf185bc64ae55ed92077643e2d3a6720511e5f0f71822f64",
+      "bytes": 6522,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionLocalBridgePump.java",
+      "canonical_sha256": "a55a6b7d1ae4efb74588dba87e3dbce7acde20ee9e4d7567afeffb270f8a5df5",
+      "export_sha256": "a55a6b7d1ae4efb74588dba87e3dbce7acde20ee9e4d7567afeffb270f8a5df5",
+      "bytes": 11028,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionLocalClaimAdmission.java",
+      "canonical_sha256": "1a3b4855d19c1c123fd27a7a2a767d638fb9b0631cd96888b44e0f30086e2c56",
+      "export_sha256": "1a3b4855d19c1c123fd27a7a2a767d638fb9b0631cd96888b44e0f30086e2c56",
+      "bytes": 9427,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionLocalDelivery.java",
+      "canonical_sha256": "70ee45be8345fb62ff266bdf8003e9388691b50cce7b68962c9cb448f375a878",
+      "export_sha256": "70ee45be8345fb62ff266bdf8003e9388691b50cce7b68962c9cb448f375a878",
+      "bytes": 14100,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionMiningSettlement.java",
+      "canonical_sha256": "773fbfafada0afd41d6b5cc31216190fb1bce951b3c39cde7f9fb2e6438f0897",
+      "export_sha256": "773fbfafada0afd41d6b5cc31216190fb1bce951b3c39cde7f9fb2e6438f0897",
+      "bytes": 5882,
+      "transformation": "identity",
+      "previous_inventory_sha256": "773fbfafada0afd41d6b5cc31216190fb1bce951b3c39cde7f9fb2e6438f0897"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionMovementProgress.java",
+      "canonical_sha256": "3eb2e1fe2110bb577ff60e85aaf0f183c49412d43d6bc544a833137981ad272f",
+      "export_sha256": "3eb2e1fe2110bb577ff60e85aaf0f183c49412d43d6bc544a833137981ad272f",
+      "bytes": 1406,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionNativeAdmissionLease.java",
+      "canonical_sha256": "08326bccb88ec5ed51d9103d2591f6e15e1a967623bead6fab4e081a2c1df2fd",
+      "export_sha256": "08326bccb88ec5ed51d9103d2591f6e15e1a967623bead6fab4e081a2c1df2fd",
+      "bytes": 2751,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionNativeBridgePort.java",
+      "canonical_sha256": "d908e7643b9919b1c689b542c5d5d3f6597ed1ac97f70e5c446e1e9df1d78c3e",
+      "export_sha256": "d908e7643b9919b1c689b542c5d5d3f6597ed1ac97f70e5c446e1e9df1d78c3e",
+      "bytes": 13303,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionNativeClaimExpected.java",
+      "canonical_sha256": "ba864946c0f32f591ac635a99fd6ff51fec8372db735b23e36cc26e6bed74e5a",
+      "export_sha256": "ba864946c0f32f591ac635a99fd6ff51fec8372db735b23e36cc26e6bed74e5a",
+      "bytes": 4655,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionNativeClaimSessionInstaller.java",
+      "canonical_sha256": "6c140e2f615eb8ab245509f622d22e1488de6a5e4d68b8573527b0ace384cf5c",
+      "export_sha256": "6c140e2f615eb8ab245509f622d22e1488de6a5e4d68b8573527b0ace384cf5c",
+      "bytes": 8928,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionNativeEffectSession.java",
+      "canonical_sha256": "339cad2e18baab4f2eae9893c2b929222415735a084127bd8c218832c747b504",
+      "export_sha256": "339cad2e18baab4f2eae9893c2b929222415735a084127bd8c218832c747b504",
+      "bytes": 23999,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionNativeInstallClaimPump.java",
+      "canonical_sha256": "181a55f229c704e6a2563b2fbe404256e16022e5b8f3b78abd60278617387120",
+      "export_sha256": "181a55f229c704e6a2563b2fbe404256e16022e5b8f3b78abd60278617387120",
+      "bytes": 4010,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionNativeInstallInbox.java",
+      "canonical_sha256": "2f169b057fba9b7210812644c5372d092896314ccd7b37906e943d7bb5a57cfa",
+      "export_sha256": "2f169b057fba9b7210812644c5372d092896314ccd7b37906e943d7bb5a57cfa",
+      "bytes": 7297,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionNativeInstallPreflight.java",
+      "canonical_sha256": "f01e05293dfee7bc38f3d7b9af4f293d8fc7a4f871528b3511b511f245c35d64",
+      "export_sha256": "f01e05293dfee7bc38f3d7b9af4f293d8fc7a4f871528b3511b511f245c35d64",
+      "bytes": 3313,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionNativeInstallService.java",
+      "canonical_sha256": "84f2fff0c97bc72a35f8e58711d5f3f9dea02887e6da80d5e485b3003e504016",
+      "export_sha256": "84f2fff0c97bc72a35f8e58711d5f3f9dea02887e6da80d5e485b3003e504016",
+      "bytes": 1800,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionNativeSessionRegistry.java",
+      "canonical_sha256": "979c4264da8ef201d3e746baffd97dd01164bf760c296aaec9552f1da169f184",
+      "export_sha256": "979c4264da8ef201d3e746baffd97dd01164bf760c296aaec9552f1da169f184",
+      "bytes": 16529,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionObservedPlayerRef.java",
+      "canonical_sha256": "99af172471ec1bae0b700890906a2bb067772f6e31b036242fa01be5d3015827",
+      "export_sha256": "99af172471ec1bae0b700890906a2bb067772f6e31b036242fa01be5d3015827",
+      "bytes": 1879,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionOwnerKitOfferPayload.java",
+      "canonical_sha256": "a4aaee2fa17303d3894cc2cee419ee5f279b9eba230d02dea196b98f4e4c37b2",
+      "export_sha256": "a4aaee2fa17303d3894cc2cee419ee5f279b9eba230d02dea196b98f4e4c37b2",
+      "bytes": 1371,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionOwnerStopAckPayload.java",
+      "canonical_sha256": "910dcb84ea2695feb3cf5a53dbe88131226f5b3c8c35a7a54ecb1b91206bc518",
+      "export_sha256": "910dcb84ea2695feb3cf5a53dbe88131226f5b3c8c35a7a54ecb1b91206bc518",
+      "bytes": 1405,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionOwnerStopClient.java",
+      "canonical_sha256": "141bd38f7776d7e84e55464a1faabba01ba111a9f9df27ced68e1ac7aa0e3ace",
+      "export_sha256": "141bd38f7776d7e84e55464a1faabba01ba111a9f9df27ced68e1ac7aa0e3ace",
+      "bytes": 3105,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionOwnerStopPayload.java",
+      "canonical_sha256": "077b8dd27415e6fa0661a619ad591a196c969ea7a279869eab90df7d4d521200",
+      "export_sha256": "077b8dd27415e6fa0661a619ad591a196c969ea7a279869eab90df7d4d521200",
+      "bytes": 1360,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionOwnerStopTiming.java",
+      "canonical_sha256": "607397bc67d3fc19cbe6a5c9de465ed511dc8c585a3f99574cdcc7628e97986d",
+      "export_sha256": "607397bc67d3fc19cbe6a5c9de465ed511dc8c585a3f99574cdcc7628e97986d",
+      "bytes": 927,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionPreparedActorRegistry.java",
+      "canonical_sha256": "f33155f5004199ffc65fbcda0949ea8939bb14ae07f869bb5fb0b630cf0238ce",
+      "export_sha256": "f33155f5004199ffc65fbcda0949ea8939bb14ae07f869bb5fb0b630cf0238ce",
+      "bytes": 11915,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionPresenceRuntime.java",
+      "canonical_sha256": "cf15b8331f5b18b276bfd7a301b6a9b48b0a3ac1b13fba14a5c39bdf868a42ef",
+      "export_sha256": "cf15b8331f5b18b276bfd7a301b6a9b48b0a3ac1b13fba14a5c39bdf868a42ef",
+      "bytes": 12464,
+      "transformation": "identity",
+      "previous_inventory_sha256": "f8934f2f78db689342e8f58cdcfaaaa784eb0b3071cbbe3b010dfb0402ba228a"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentActorPreparationInbox.java",
+      "canonical_sha256": "c83cc6fad849115642c3c1d523541cd98fe929e62fabc841413b6ee461d3b4a2",
+      "export_sha256": "c83cc6fad849115642c3c1d523541cd98fe929e62fabc841413b6ee461d3b4a2",
+      "bytes": 6165,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentActorPreparationPump.java",
+      "canonical_sha256": "6bb2b211b067de790d4fbcfd7e8a72a1ffd17b22ff7a3722ebfdb1675d2ae251",
+      "export_sha256": "6bb2b211b067de790d4fbcfd7e8a72a1ffd17b22ff7a3722ebfdb1675d2ae251",
+      "bytes": 20899,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentClaimAdmission.java",
+      "canonical_sha256": "ca1e6eb7df22850f5fa2ffde1c39812d609bb323a012e27310abcc11fab7bafb",
+      "export_sha256": "ca1e6eb7df22850f5fa2ffde1c39812d609bb323a012e27310abcc11fab7bafb",
+      "bytes": 6300,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentInstallInbox.java",
+      "canonical_sha256": "e05cc20077f282362dce6c701f538a6cbdf65b6a639e9836fd0c20e73daeef93",
+      "export_sha256": "e05cc20077f282362dce6c701f538a6cbdf65b6a639e9836fd0c20e73daeef93",
+      "bytes": 5786,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentNativeBridgePump.java",
+      "canonical_sha256": "bb1f80f867f7e51ef4f6cd7669b137e19f3c38167db1953601d671611150a587",
+      "export_sha256": "bb1f80f867f7e51ef4f6cd7669b137e19f3c38167db1953601d671611150a587",
+      "bytes": 17605,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentNativeClaimInstaller.java",
+      "canonical_sha256": "571997eb453084d3436af6153a4dd1a20e1860f3d63afb7c57c8997699e36d6f",
+      "export_sha256": "571997eb453084d3436af6153a4dd1a20e1860f3d63afb7c57c8997699e36d6f",
+      "bytes": 5543,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentNativeHost.java",
+      "canonical_sha256": "2bb742ac0e4f5f1596c03af7f557d4d92846c8e4aeb7328ab04ea3461a8bd662",
+      "export_sha256": "2bb742ac0e4f5f1596c03af7f557d4d92846c8e4aeb7328ab04ea3461a8bd662",
+      "bytes": 2548,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentNativeInstallService.java",
+      "canonical_sha256": "fe78265092ee8963efe36e12abb81a44a7dcc89f7ae1f1fc0e6fa0cf2e6ceeae",
+      "export_sha256": "fe78265092ee8963efe36e12abb81a44a7dcc89f7ae1f1fc0e6fa0cf2e6ceeae",
+      "bytes": 5363,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentNativeSession.java",
+      "canonical_sha256": "c613a47c95bb5934652c2800b2a6e23ce6be2fa304eb2db0f646948f10c5363b",
+      "export_sha256": "c613a47c95bb5934652c2800b2a6e23ce6be2fa304eb2db0f646948f10c5363b",
+      "bytes": 22643,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentPreparedActorRegistry.java",
+      "canonical_sha256": "eca2ebad85b0f0310c64e455ca3fe727f2d95e311890257338cd5e3c7da23718",
+      "export_sha256": "eca2ebad85b0f0310c64e455ca3fe727f2d95e311890257338cd5e3c7da23718",
+      "bytes": 9217,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionSurvivalPlacement.java",
+      "canonical_sha256": "7aa7fe8bdc768862ee2e129e60cb61c490bbf86fda00a7c6265ab1e7ab389afc",
+      "export_sha256": "7aa7fe8bdc768862ee2e129e60cb61c490bbf86fda00a7c6265ab1e7ab389afc",
+      "bytes": 12959,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionWorldKitPickup.java",
+      "canonical_sha256": "141f98b252ac9654d4cd49fb31a08dbead8db4e1e7a4988143c1268accd245db",
+      "export_sha256": "141f98b252ac9654d4cd49fb31a08dbead8db4e1e7a4988143c1268accd245db",
+      "bytes": 12778,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CustomEntityMiningProbe.java",
+      "canonical_sha256": "83e7015da9d7888545b92c74e63cc602b41915b776b1249335d9608965092d65",
+      "export_sha256": "83e7015da9d7888545b92c74e63cc602b41915b776b1249335d9608965092d65",
+      "bytes": 1408,
+      "transformation": "identity",
+      "previous_inventory_sha256": "83e7015da9d7888545b92c74e63cc602b41915b776b1249335d9608965092d65"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/HelixCompanionSpikeMod.java",
+      "canonical_sha256": "b5a9d924e7746745e190204e6138fb9ade42e8af5dcaa59d0fb72e684cae5030",
+      "export_sha256": "b5a9d924e7746745e190204e6138fb9ade42e8af5dcaa59d0fb72e684cae5030",
+      "bytes": 9086,
+      "transformation": "identity",
+      "previous_inventory_sha256": "899656ac0451131f968c10194770544cb98dac2d95cd1b0a76a05e58b000a199"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/MiningEventProbe.java",
+      "canonical_sha256": "3d283bcea22aea8e041f18a9688c278fb8e15aec5569f83e2de1e54ec3347653",
+      "export_sha256": "3d283bcea22aea8e041f18a9688c278fb8e15aec5569f83e2de1e54ec3347653",
+      "bytes": 2663,
+      "transformation": "identity",
+      "previous_inventory_sha256": "3d283bcea22aea8e041f18a9688c278fb8e15aec5569f83e2de1e54ec3347653"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/PlayerSemanticMiningProbe.java",
+      "canonical_sha256": "a5742ab86ec7b2b238e51733dcdc181c1a4dbb2cd3fd2f84a85208d835d63fdc",
+      "export_sha256": "a5742ab86ec7b2b238e51733dcdc181c1a4dbb2cd3fd2f84a85208d835d63fdc",
+      "bytes": 15111,
+      "transformation": "identity",
+      "previous_inventory_sha256": "a5742ab86ec7b2b238e51733dcdc181c1a4dbb2cd3fd2f84a85208d835d63fdc"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/SpikeCompanionEntity.java",
+      "canonical_sha256": "2e6543a66c7d09bdf7fb8c1bf525140fe29d128ea4f800e153acb7e971d33b6a",
+      "export_sha256": "2e6543a66c7d09bdf7fb8c1bf525140fe29d128ea4f800e153acb7e971d33b6a",
+      "bytes": 7051,
+      "transformation": "identity",
+      "previous_inventory_sha256": "4cb0cc38eb0c2158f675008559d81fc10ed9b6d88fdc70cceb5a8e541cc76f0d"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/SpikeCompanionRenderer.java",
+      "canonical_sha256": "8bb3fa3b12dc047199eedea607ec9b66b503b7299514b06b807b1687b5b56a96",
+      "export_sha256": "8bb3fa3b12dc047199eedea607ec9b66b503b7299514b06b807b1687b5b56a96",
+      "bytes": 1858,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/ClientHeardSoundBuffer.java",
+      "canonical_sha256": "0a638a3d0c4dc16500232d68573d1fe9fffea46357bc4d95f615aefa786a23e3",
+      "export_sha256": "0a638a3d0c4dc16500232d68573d1fe9fffea46357bc4d95f615aefa786a23e3",
+      "bytes": 1538,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/ClientHeardSoundCue.java",
+      "canonical_sha256": "1fb25ff1447cff7c732064149ecfa1db848cb765d282653491cd9acff860e621",
+      "export_sha256": "1fb25ff1447cff7c732064149ecfa1db848cb765d282653491cd9acff860e621",
+      "bytes": 854,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/ClientHeardSoundPayload.java",
+      "canonical_sha256": "301015a622829e8dbec3b8aa6ad57fd1f0bd0e5a85a360f9319062803ce2bf03",
+      "export_sha256": "301015a622829e8dbec3b8aa6ad57fd1f0bd0e5a85a360f9319062803ce2bf03",
+      "bytes": 2453,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/ClientPerceptionPayload.java",
+      "canonical_sha256": "52f925cf58fa524d33a2f7e44707c36f91f13df5658e3f14529af5b7290dd19d",
+      "export_sha256": "52f925cf58fa524d33a2f7e44707c36f91f13df5658e3f14529af5b7290dd19d",
+      "bytes": 2277,
+      "transformation": "identity",
+      "previous_inventory_sha256": "52f925cf58fa524d33a2f7e44707c36f91f13df5658e3f14529af5b7290dd19d"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/ClientPlayerReleaseChallengePayload.java",
+      "canonical_sha256": "7d689aa0dcb145f45a28a6b0f6550b661d29f029521f16207f9c906d765f1f0e",
+      "export_sha256": "7d689aa0dcb145f45a28a6b0f6550b661d29f029521f16207f9c906d765f1f0e",
+      "bytes": 3130,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/ClientPlayerReleaseProofPayload.java",
+      "canonical_sha256": "711c615e74a0d97902e6e1dc68afcdcf67d7fdf72b1bd1ee30ed2776dbde723a",
+      "export_sha256": "711c615e74a0d97902e6e1dc68afcdcf67d7fdf72b1bd1ee30ed2776dbde723a",
+      "bytes": 2758,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/ClientPlayerReleaseRequestPayload.java",
+      "canonical_sha256": "ba3d18562580acf9d67410a87c4d151e0141e667c3ab10e403831efed0dcb5a6",
+      "export_sha256": "ba3d18562580acf9d67410a87c4d151e0141e667c3ab10e403831efed0dcb5a6",
+      "bytes": 2027,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/DesktopServiceEndpointResolver.java",
+      "canonical_sha256": "9ce1574f1e7a999f3362df3cf7f73c4370ee685995b43abfe4859f101208ad56",
+      "export_sha256": "9ce1574f1e7a999f3362df3cf7f73c4370ee685995b43abfe4859f101208ad56",
+      "bytes": 5663,
+      "transformation": "identity",
+      "previous_inventory_sha256": "9ce1574f1e7a999f3362df3cf7f73c4370ee685995b43abfe4859f101208ad56"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricClientHeardSoundBridge.java",
+      "canonical_sha256": "1722e9b2af78acd33e276f76c60a052188e756cd7d788f72efe8053642f23aa5",
+      "export_sha256": "1722e9b2af78acd33e276f76c60a052188e756cd7d788f72efe8053642f23aa5",
+      "bytes": 3124,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricClientPerceptionBridge.java",
+      "canonical_sha256": "94fd4deaa13851c90372f0507829f38898ab3c4b42125f4e11addfbf8ea1d5f0",
+      "export_sha256": "94fd4deaa13851c90372f0507829f38898ab3c4b42125f4e11addfbf8ea1d5f0",
+      "bytes": 1540,
+      "transformation": "identity",
+      "previous_inventory_sha256": "94fd4deaa13851c90372f0507829f38898ab3c4b42125f4e11addfbf8ea1d5f0"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricClientPlayerReleaseCommands.java",
+      "canonical_sha256": "1c424752956b6404e0753d8de9aa168ca253f1be0619f9ce66c4fcb9346a272e",
+      "export_sha256": "1c424752956b6404e0753d8de9aa168ca253f1be0619f9ce66c4fcb9346a272e",
+      "bytes": 8744,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricClientPlayerReleaseConsentState.java",
+      "canonical_sha256": "03e352a18e7fa3f51ff1c42128eddbfc6d6cba662c74218cb0edf0e6a1f4c5ea",
+      "export_sha256": "03e352a18e7fa3f51ff1c42128eddbfc6d6cba662c74218cb0edf0e6a1f4c5ea",
+      "bytes": 2668,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricCombatArenaWatchdog.java",
+      "canonical_sha256": "39a05dbeaa0e212e9622411384a2d80f8b0c3ca04303e5787b3ceb097447f43c",
+      "export_sha256": "39a05dbeaa0e212e9622411384a2d80f8b0c3ca04303e5787b3ceb097447f43c",
+      "bytes": 9222,
+      "transformation": "identity",
+      "previous_inventory_sha256": "39a05dbeaa0e212e9622411384a2d80f8b0c3ca04303e5787b3ceb097447f43c"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricCommandAuthorityPolicy.java",
+      "canonical_sha256": "ca47d90758cb2beb742466a05ec6f65da536c39b8a281c613760bc095de605ff",
+      "export_sha256": "ca47d90758cb2beb742466a05ec6f65da536c39b8a281c613760bc095de605ff",
+      "bytes": 2956,
+      "transformation": "identity",
+      "previous_inventory_sha256": "ca47d90758cb2beb742466a05ec6f65da536c39b8a281c613760bc095de605ff"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricCommandCatalogBuilder.java",
+      "canonical_sha256": "51ec9becbcece5462c9d14319640a24410319fbb2e8d0f56a0e7964953b7348e",
+      "export_sha256": "51ec9becbcece5462c9d14319640a24410319fbb2e8d0f56a0e7964953b7348e",
+      "bytes": 6633,
+      "transformation": "identity",
+      "previous_inventory_sha256": "017121514a8a464b11cfd8bed585ca475a1ec254e62ca26ca9acf28c09371fb3"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricCommandClassifier.java",
+      "canonical_sha256": "7f849e557b7c1b96630da1a4ff1a6fd7bd80cd1133fd3f2b1d1f6beb5abb8ce2",
+      "export_sha256": "7f849e557b7c1b96630da1a4ff1a6fd7bd80cd1133fd3f2b1d1f6beb5abb8ce2",
+      "bytes": 5844,
+      "transformation": "identity",
+      "previous_inventory_sha256": "f5e93d8e469395ccc15086bdb848d0aeab8434efdb2bbd4cbbab58e294c80aa3"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricCommandConfig.java",
+      "canonical_sha256": "78a3639711fad097ee7b67008f928df0449329a16c403f38e869cd17a7970d10",
+      "export_sha256": "78a3639711fad097ee7b67008f928df0449329a16c403f38e869cd17a7970d10",
+      "bytes": 3297,
+      "transformation": "identity",
+      "previous_inventory_sha256": "78a3639711fad097ee7b67008f928df0449329a16c403f38e869cd17a7970d10"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricCommandExecutor.java",
+      "canonical_sha256": "2fb0eba78ebcf6aab246dab1362cda13cff3cdebbf2e236812fce8fdfe828252",
+      "export_sha256": "2fb0eba78ebcf6aab246dab1362cda13cff3cdebbf2e236812fce8fdfe828252",
+      "bytes": 17316,
+      "transformation": "identity",
+      "previous_inventory_sha256": "36c4d5f65eab63d40338b6e2989da0c3abf33f024c1d527bc549306fcaee219b"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricCommandHttpClient.java",
+      "canonical_sha256": "7ae472aa87719aee7b55086f8c364e8209ff74be71d2ffd22a6b89e0d8285944",
+      "export_sha256": "7ae472aa87719aee7b55086f8c364e8209ff74be71d2ffd22a6b89e0d8285944",
+      "bytes": 2775,
+      "transformation": "identity",
+      "previous_inventory_sha256": "7ae472aa87719aee7b55086f8c364e8209ff74be71d2ffd22a6b89e0d8285944"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricCommandRuntime.java",
+      "canonical_sha256": "0e32d6a0757c5f4ffaa1aa3deadd7cd4249f7164c1bc81e9d2d27dbf7407c12a",
+      "export_sha256": "0e32d6a0757c5f4ffaa1aa3deadd7cd4249f7164c1bc81e9d2d27dbf7407c12a",
+      "bytes": 10418,
+      "transformation": "identity",
+      "previous_inventory_sha256": "0e32d6a0757c5f4ffaa1aa3deadd7cd4249f7164c1bc81e9d2d27dbf7407c12a"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricConnectorCommands.java",
+      "canonical_sha256": "4022f95e8e01cfd9cf4cdae614e40a2a21fc8ea8fbb82e26b3c2b97168099e2d",
+      "export_sha256": "4022f95e8e01cfd9cf4cdae614e40a2a21fc8ea8fbb82e26b3c2b97168099e2d",
+      "bytes": 4117,
+      "transformation": "identity",
+      "previous_inventory_sha256": "4022f95e8e01cfd9cf4cdae614e40a2a21fc8ea8fbb82e26b3c2b97168099e2d"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricConnectorCoreCompatibility.java",
+      "canonical_sha256": "b04a888b2529096cd4474d6e8e55f340a059f8e1dd548539951af2e1a98ca906",
+      "export_sha256": "b04a888b2529096cd4474d6e8e55f340a059f8e1dd548539951af2e1a98ca906",
+      "bytes": 1053,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricConnectorRuntime.java",
+      "canonical_sha256": "d0e8a4eccd68734fcc6ca9fcb85459f1e4d2739a0fba2d1b38fe1dd446d9f311",
+      "export_sha256": "d0e8a4eccd68734fcc6ca9fcb85459f1e4d2739a0fba2d1b38fe1dd446d9f311",
+      "bytes": 26394,
+      "transformation": "identity",
+      "previous_inventory_sha256": "6b52b848540070540b665e0c966fa9699867e6203c213e2f624fd0575c8967e1"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricFallRescueController.java",
+      "canonical_sha256": "105585260ad68e31c4afbfeac290d5607db9e064fad070d841cb8d3ea2740206",
+      "export_sha256": "105585260ad68e31c4afbfeac290d5607db9e064fad070d841cb8d3ea2740206",
+      "bytes": 16949,
+      "transformation": "identity",
+      "previous_inventory_sha256": "105585260ad68e31c4afbfeac290d5607db9e064fad070d841cb8d3ea2740206"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricGameplayCommands.java",
+      "canonical_sha256": "4ae6a267e9e26957c50416b750ed11abddf77ce0183bbc361e434477aa9a9645",
+      "export_sha256": "4ae6a267e9e26957c50416b750ed11abddf77ce0183bbc361e434477aa9a9645",
+      "bytes": 24554,
+      "transformation": "identity",
+      "previous_inventory_sha256": "4ae6a267e9e26957c50416b750ed11abddf77ce0183bbc361e434477aa9a9645"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricIntegratedWorldIdentity.java",
+      "canonical_sha256": "de7acae6d31178acec174d1776ae9f1be65f4c6132f282de400d94d0978b3a82",
+      "export_sha256": "de7acae6d31178acec174d1776ae9f1be65f4c6132f282de400d94d0978b3a82",
+      "bytes": 2360,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricMechanicsStateReader.java",
+      "canonical_sha256": "98f5e3b4188f5b6bd7c02e826ead10314d969dfc9da9bd3d171e7a55ec57aff1",
+      "export_sha256": "98f5e3b4188f5b6bd7c02e826ead10314d969dfc9da9bd3d171e7a55ec57aff1",
+      "bytes": 2624,
+      "transformation": "identity",
+      "previous_inventory_sha256": "98f5e3b4188f5b6bd7c02e826ead10314d969dfc9da9bd3d171e7a55ec57aff1"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricNavigationCollisionCapture.java",
+      "canonical_sha256": "53767070dddae328d367fd0e1367ad4a4e4c576caea18b3fb11d7a4feb8be4ed",
+      "export_sha256": "53767070dddae328d367fd0e1367ad4a4e4c576caea18b3fb11d7a4feb8be4ed",
+      "bytes": 7139,
+      "transformation": "identity",
+      "previous_inventory_sha256": "53767070dddae328d367fd0e1367ad4a4e4c576caea18b3fb11d7a4feb8be4ed"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricNavigationCollisionFacts.java",
+      "canonical_sha256": "5f1eea0caa7a74dbe525642bd23b742a66947aa4a7efb831b0fa124bb311e34a",
+      "export_sha256": "5f1eea0caa7a74dbe525642bd23b742a66947aa4a7efb831b0fa124bb311e34a",
+      "bytes": 3458,
+      "transformation": "identity",
+      "previous_inventory_sha256": "5f1eea0caa7a74dbe525642bd23b742a66947aa4a7efb831b0fa124bb311e34a"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricNavigationCollisionObservation.java",
+      "canonical_sha256": "6f93a36e3ebf30fc1938e51cbacf9842841b8694e94718602c8652294656b473",
+      "export_sha256": "6f93a36e3ebf30fc1938e51cbacf9842841b8694e94718602c8652294656b473",
+      "bytes": 1786,
+      "transformation": "identity",
+      "previous_inventory_sha256": "6f93a36e3ebf30fc1938e51cbacf9842841b8694e94718602c8652294656b473"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricPerceptionSnapshot.java",
+      "canonical_sha256": "93b84627bec7f933004fa6ee6267bd0b3cf7627eded7539fde28f9622f6d4868",
+      "export_sha256": "93b84627bec7f933004fa6ee6267bd0b3cf7627eded7539fde28f9622f6d4868",
+      "bytes": 33621,
+      "transformation": "identity",
+      "previous_inventory_sha256": "93b84627bec7f933004fa6ee6267bd0b3cf7627eded7539fde28f9622f6d4868"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricPlayerReleaseChallengeFailure.java",
+      "canonical_sha256": "961b2ab71433db0dff293b738d56efa1b94a7cd7b074e9c7c38a353df22ff3dd",
+      "export_sha256": "961b2ab71433db0dff293b738d56efa1b94a7cd7b074e9c7c38a353df22ff3dd",
+      "bytes": 1341,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricPlayerReleaseChallengeWire.java",
+      "canonical_sha256": "20af135b32cb5c26de1bbd19fd0b24548c62f19b4bc6beac831b4b3c3566a25a",
+      "export_sha256": "20af135b32cb5c26de1bbd19fd0b24548c62f19b4bc6beac831b4b3c3566a25a",
+      "bytes": 4794,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricPlayerReleaseCommands.java",
+      "canonical_sha256": "dc1b79bac42a819695d97a062e018445a3d4c7cc66256d268172cd1f44d35111",
+      "export_sha256": "dc1b79bac42a819695d97a062e018445a3d4c7cc66256d268172cd1f44d35111",
+      "bytes": 4943,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricPlayerReleaseIntent.java",
+      "canonical_sha256": "b695c9fa8455685635bcf37db3de117be149f6549f16723a76c0f00dacfcf502",
+      "export_sha256": "b695c9fa8455685635bcf37db3de117be149f6549f16723a76c0f00dacfcf502",
+      "bytes": 2091,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricProbeExecutor.java",
+      "canonical_sha256": "6d2895e37f1bb613915e7ba411a23fad30a63ac54bf857db7932ea345cbc2fac",
+      "export_sha256": "6d2895e37f1bb613915e7ba411a23fad30a63ac54bf857db7932ea345cbc2fac",
+      "bytes": 56774,
+      "transformation": "identity",
+      "previous_inventory_sha256": "1f16029621d142719e86d53b96315dc3b11b889099852ca18bdf95902a08f458"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricRegionCheckpointStore.java",
+      "canonical_sha256": "4bd0bc6d923ab2551c0d1aea030555c75f1dbd363022e6532f097cc94f47f172",
+      "export_sha256": "4bd0bc6d923ab2551c0d1aea030555c75f1dbd363022e6532f097cc94f47f172",
+      "bytes": 12205,
+      "transformation": "identity",
+      "previous_inventory_sha256": "4bd0bc6d923ab2551c0d1aea030555c75f1dbd363022e6532f097cc94f47f172"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricResidentCommandGuard.java",
+      "canonical_sha256": "278d7b9d1d7013f1d32620d1c0904750676d79cbc60a7e3002672aeda77fe263",
+      "export_sha256": "278d7b9d1d7013f1d32620d1c0904750676d79cbc60a7e3002672aeda77fe263",
+      "bytes": 2478,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricSensorConfigLoader.java",
+      "canonical_sha256": "547fd98b85f924f9e56166a7560fd8f57f95f9ba542148d0192f4980dcc28b18",
+      "export_sha256": "547fd98b85f924f9e56166a7560fd8f57f95f9ba542148d0192f4980dcc28b18",
+      "bytes": 20821,
+      "transformation": "identity",
+      "previous_inventory_sha256": "232616bc13166d1bafe8511dbf06d0b54ab953c9eaee3ffeea17a6799f9f3326"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricServerOperationSession.java",
+      "canonical_sha256": "ef951fc35d10e791d33de422735e2b040118d5061ce955bd28e27cd4e6f4a61a",
+      "export_sha256": "ef951fc35d10e791d33de422735e2b040118d5061ce955bd28e27cd4e6f4a61a",
+      "bytes": 1575,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricServerPairingInbox.java",
+      "canonical_sha256": "4fdb4b05c1b493445b8dfd9df580438f0d4e0f49d9963b9153100d89e2676fb6",
+      "export_sha256": "7da5bb4c27a0875158ca03d25042cb4c437477d2d1a28c2d0e8fc571e9df41eb",
+      "bytes": 5585,
+      "transformation": "CRLF to LF",
+      "previous_inventory_sha256": "7da5bb4c27a0875158ca03d25042cb4c437477d2d1a28c2d0e8fc571e9df41eb"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricSnapshotBuilder.java",
+      "canonical_sha256": "d7e0c64a0844eb7d47866a6765ad64d7e0878f5a7d1525af70be61e978eb6115",
+      "export_sha256": "d7e0c64a0844eb7d47866a6765ad64d7e0878f5a7d1525af70be61e978eb6115",
+      "bytes": 18817,
+      "transformation": "identity",
+      "previous_inventory_sha256": "c50d80febfcbdadca85a51fa1e3570db1a85f2dc7ba88d712abe52f7b2d480af"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricSpatialSurvey.java",
+      "canonical_sha256": "87e7e409073d9067208716152ac0c26d7ee6ad01a9940a02157ed2b25a35e38e",
+      "export_sha256": "5b399142821891a1a034cae241b850213e37b454b2adac985f447cb04aa25499",
+      "bytes": 46040,
+      "transformation": "CRLF to LF",
+      "previous_inventory_sha256": "613aef33168e52d6cfbd47d6c578a60efe0af552953f56311ed9e6d9c35ebbfe"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/FabricTransportScheduler.java",
+      "canonical_sha256": "720976b498f9d72acd1b1183e547c54b7b660f2a8461c09e6334cff1352f7fde",
+      "export_sha256": "720976b498f9d72acd1b1183e547c54b7b660f2a8461c09e6334cff1352f7fde",
+      "bytes": 1408,
+      "transformation": "identity",
+      "previous_inventory_sha256": "720976b498f9d72acd1b1183e547c54b7b660f2a8461c09e6334cff1352f7fde"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/HelixClientPerceptionNetworking.java",
+      "canonical_sha256": "8b185a96101afdda11c3fd7dc8d3806098c6a5d12591918619c508680688ccdf",
+      "export_sha256": "8b185a96101afdda11c3fd7dc8d3806098c6a5d12591918619c508680688ccdf",
+      "bytes": 3087,
+      "transformation": "identity",
+      "previous_inventory_sha256": "de2c108fe1eeb7cc361bbbe042f9d20705dce11321d04400ccffd4d502519079"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/HelixFabricClientPerceptionMod.java",
+      "canonical_sha256": "5036d2aebf5cf966535dc2a8d4de25ab74502f723173998357977d0c7942db2f",
+      "export_sha256": "5036d2aebf5cf966535dc2a8d4de25ab74502f723173998357977d0c7942db2f",
+      "bytes": 4664,
+      "transformation": "identity",
+      "previous_inventory_sha256": "9313edfb0d41e85269ed2ce914b84bbbec71c943d1032b6b9c4a5914161ede85"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/HelixFabricSensorMod.java",
+      "canonical_sha256": "a17c5fec00ec6095d1a7a6b835e355d191a25b4d79f80584b94e9cea7fe4c727",
+      "export_sha256": "a17c5fec00ec6095d1a7a6b835e355d191a25b4d79f80584b94e9cea7fe4c727",
+      "bytes": 27228,
+      "transformation": "identity",
+      "previous_inventory_sha256": "0735d5dca292e9a3257b6283c8c353a4e7a7482743af06435c7c8be3224559d9"
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/MinecraftPlayerReleaseProofMessage.java",
+      "canonical_sha256": "5e3a061b36291d79616834e5fc8a2ce7107eff2970aefbb4afa85a9065ec2474",
+      "export_sha256": "5e3a061b36291d79616834e5fc8a2ce7107eff2970aefbb4afa85a9065ec2474",
+      "bytes": 3990,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/fabric/MinecraftProfilePlayerReleaseSigner.java",
+      "canonical_sha256": "19012e685df382d1c2f4474ebcefaa7cfebaa4562ab0d3b92575c03e06c3a191",
+      "export_sha256": "19012e685df382d1c2f4474ebcefaa7cfebaa4562ab0d3b92575c03e06c3a191",
+      "bytes": 3345,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-fabric-sensor/src/main/java/com/casimirbot/helixsensor/mixin/ClientSoundPlaybackMixin.java",
+      "canonical_sha256": "3b7303685fd267bd2078a7c9c8c53a3bdb573a7ec8f82dc43b450e3742f948ea",
+      "export_sha256": "3b7303685fd267bd2078a7c9c8c53a3bdb573a7ec8f82dc43b450e3742f948ea",
+      "bytes": 1720,
+      "transformation": "identity",
+      "previous_inventory_sha256": null
+    },
+    {
+      "path": "minecraft/helix-minecraft-connector-core/src/main/java/com/casimirbot/helixsensor/HelixHttpClient.java",
+      "canonical_sha256": "fa27f270ea789ed866306be9e670baa8696ecd5debcef29ce21e95680c8fcce1",
+      "export_sha256": "fa27f270ea789ed866306be9e670baa8696ecd5debcef29ce21e95680c8fcce1",
+      "bytes": 37819,
+      "transformation": "identity",
+      "previous_inventory_sha256": "0a33876b8eaad6ba7e91547044ac4da5c87d395066c9b1a4bc17f44e619c3acf"
+    },
+    {
+      "path": "minecraft/helix-minecraft-connector-core/src/main/java/com/casimirbot/helixsensor/HelixJson.java",
+      "canonical_sha256": "f625e8a984a58f7c869387206de9bbcd981b11469600d862275e66b66851f185",
+      "export_sha256": "b66c0cd77e60630c942843697043c612a2a5f6183d33b638c5a64e9fcd0ade89",
+      "bytes": 9689,
+      "transformation": "CRLF to LF",
+      "previous_inventory_sha256": "b66c0cd77e60630c942843697043c612a2a5f6183d33b638c5a64e9fcd0ade89"
+    },
+    {
+      "path": "minecraft/helix-minecraft-connector-core/src/main/java/com/casimirbot/helixsensor/HelixSensorConfig.java",
+      "canonical_sha256": "f9fe9e8367446928feb265bef8153d26a718032d4b8942613c13f4a553b6dd6e",
+      "export_sha256": "9d2776f14c164d2494b33664d7a0e5e4f062d253d2efc350a184d7809d02238f",
+      "bytes": 3819,
+      "transformation": "CRLF to LF",
+      "previous_inventory_sha256": "9d2776f14c164d2494b33664d7a0e5e4f062d253d2efc350a184d7809d02238f"
+    },
+    {
+      "path": "minecraft/helix-minecraft-connector-core/src/main/java/com/casimirbot/helixsensor/HelixSensorRuntimeStatus.java",
+      "canonical_sha256": "fa035e9a2be0cd7106a28157fd84bdb57c91d7ec2dbfbd0ba91d9a60d268321f",
+      "export_sha256": "1eed0335d99a7cb0ed9f745b2d0a2402d77ca24e524cba798221131805690dd3",
+      "bytes": 5879,
+      "transformation": "CRLF to LF",
+      "previous_inventory_sha256": "1b8ff831893bb0d50ed06559e7fc5912874b82482bd4e3742294730b32f2d12b"
+    },
+    {
+      "path": "minecraft/helix-minecraft-connector-core/src/main/java/com/casimirbot/helixsensor/combat/ProjectileThreatForecaster.java",
+      "canonical_sha256": "7bd3042054f57571abc2d0a5b5099d8c3445b10c04cbeab7d51b09de9f15f407",
+      "export_sha256": "7bd3042054f57571abc2d0a5b5099d8c3445b10c04cbeab7d51b09de9f15f407",
+      "bytes": 8333,
+      "transformation": "identity",
+      "previous_inventory_sha256": "7bd3042054f57571abc2d0a5b5099d8c3445b10c04cbeab7d51b09de9f15f407"
+    },
+    {
+      "path": "minecraft/helix-minecraft-connector-core/src/main/java/com/casimirbot/helixsensor/command/CommandStatusFormatter.java",
+      "canonical_sha256": "8068c6b20bb8d6c1175aafe7d8114ea64be02c12613ef5fd92d2ea24aa8df9de",
+      "export_sha256": "74f22809ef283ff242221d5ef3c153976e493128d4d318e6fb5811fc05f9587f",
+      "bytes": 2968,
+      "transformation": "CRLF to LF",
+      "previous_inventory_sha256": "74f22809ef283ff242221d5ef3c153976e493128d4d318e6fb5811fc05f9587f"
+    },
+    {
+      "path": "minecraft/helix-minecraft-connector-core/src/main/java/com/casimirbot/helixsensor/manifest/EnvironmentSourceManifestFactory.java",
+      "canonical_sha256": "56ebf971491ed721c7e8b4d354b4f1b700e7fb727833609533602ad7a4bc1560",
+      "export_sha256": "56ebf971491ed721c7e8b4d354b4f1b700e7fb727833609533602ad7a4bc1560",
+      "bytes": 5135,
+      "transformation": "identity",
+      "previous_inventory_sha256": "56ebf971491ed721c7e8b4d354b4f1b700e7fb727833609533602ad7a4bc1560"
+    },
+    {
+      "path": "minecraft/helix-minecraft-connector-core/src/main/java/com/casimirbot/helixsensor/navigation/BoundedNavigationFrontier.java",
+      "canonical_sha256": "f7c3ba5df31f7d3258c0be5fb911435965513c4f46f3a6ea878567c6593541a1",
+      "export_sha256": "f7c3ba5df31f7d3258c0be5fb911435965513c4f46f3a6ea878567c6593541a1",
+      "bytes": 14645,
+      "transformation": "identity",
+      "previous_inventory_sha256": "f7c3ba5df31f7d3258c0be5fb911435965513c4f46f3a6ea878567c6593541a1"
+    },
+    {
+      "path": "minecraft/helix-minecraft-connector-core/src/main/java/com/casimirbot/helixsensor/pairing/ConnectorPairingClient.java",
+      "canonical_sha256": "4cc96392ba2c63d1a6d87e8e753187b8e693a4e6ea0332cf746179658de95f9a",
+      "export_sha256": "4cc96392ba2c63d1a6d87e8e753187b8e693a4e6ea0332cf746179658de95f9a",
+      "bytes": 20367,
+      "transformation": "identity",
+      "previous_inventory_sha256": "7b5a94f08dc0180f4a1c142f7c2f1d1ec95adbd18a7c29b0c29e44f3b9eaed7f"
+    },
+    {
+      "path": "minecraft/helix-minecraft-connector-core/src/main/java/com/casimirbot/helixsensor/probe/ProbeContractGuard.java",
+      "canonical_sha256": "57498438c1a324e3be81b131244bbf631b95b6caa2e8d729d38d1c01150ffdac",
+      "export_sha256": "cd71b3daebaed21ff06ceced7cdd071ff6907379b082dbd218c533eec9429cf7",
+      "bytes": 1386,
+      "transformation": "CRLF to LF",
+      "previous_inventory_sha256": "5d12f0aa7ffa625072a2f567464fcfb779fe6776faeac32f7c5019e710e9e48c"
+    },
+    {
+      "path": "minecraft/helix-minecraft-connector-core/src/main/java/com/casimirbot/helixsensor/probe/ProbeResultPublisher.java",
+      "canonical_sha256": "d27356b1cfb2a7bdbb78ccbd40394f4c8ce5098e5da298033bad0afee3b4b6bb",
+      "export_sha256": "ce18fcdf6911195d49550d5c912595715e31824032ea0dcc15be0fb9a38ce8cb",
+      "bytes": 609,
+      "transformation": "CRLF to LF",
+      "previous_inventory_sha256": "ce18fcdf6911195d49550d5c912595715e31824032ea0dcc15be0fb9a38ce8cb"
+    },
+    {
+      "path": "minecraft/helix-minecraft-connector-core/src/main/java/com/casimirbot/helixsensor/probe/ProbeSubmissionEnvelope.java",
+      "canonical_sha256": "be8ba17b1379308dfb025d7b34f0d1c5127aa68a05385b547210f418a8a3b87b",
+      "export_sha256": "be8ba17b1379308dfb025d7b34f0d1c5127aa68a05385b547210f418a8a3b87b",
+      "bytes": 1468,
+      "transformation": "identity",
+      "previous_inventory_sha256": "be8ba17b1379308dfb025d7b34f0d1c5127aa68a05385b547210f418a8a3b87b"
+    },
+    {
+      "path": "minecraft/helix-minecraft-connector-core/src/main/java/com/casimirbot/helixsensor/scope/SensorScope.java",
+      "canonical_sha256": "646cf8af8847c1f5ffa2c3c243ef486bfdfae584573156e252175414668b9929",
+      "export_sha256": "67af4536e8f6b71ab15b356d0209d34adc8495c67205a89f47db2ccf218b7db0",
+      "bytes": 779,
+      "transformation": "CRLF to LF",
+      "previous_inventory_sha256": "67af4536e8f6b71ab15b356d0209d34adc8495c67205a89f47db2ccf218b7db0"
+    },
+    {
+      "path": "minecraft/helix-minecraft-connector-core/src/main/java/com/casimirbot/helixsensor/scope/SensorScopePolicy.java",
+      "canonical_sha256": "a150a6012c614a62b3b9253f6151910a9a41b9df05004e7841d319d5360a4181",
+      "export_sha256": "d30d5c882e03c26c494e31d61ce8ff8a6be6f7e516c379def5c846f13d99bc51",
+      "bytes": 1404,
+      "transformation": "CRLF to LF",
+      "previous_inventory_sha256": "d30d5c882e03c26c494e31d61ce8ff8a6be6f7e516c379def5c846f13d99bc51"
+    },
+    {
+      "path": "minecraft/helix-minecraft-connector-core/src/main/java/com/casimirbot/helixsensor/snapshot/LocationSampleWorldEventBuilder.java",
+      "canonical_sha256": "363cfda2f2ce611c2a77505fea22f2fcb121838d36a2f27a501748373fc0ac39",
+      "export_sha256": "5ae070820d1db42fc16af3c1bd708667de1ac11918d4e949cebf8dbd83e60c8f",
+      "bytes": 1874,
+      "transformation": "CRLF to LF",
+      "previous_inventory_sha256": "5ae070820d1db42fc16af3c1bd708667de1ac11918d4e949cebf8dbd83e60c8f"
+    },
+    {
+      "path": "minecraft/helix-minecraft-connector-core/src/main/java/com/casimirbot/helixsensor/snapshot/PayloadLimiter.java",
+      "canonical_sha256": "e3c34b01bebcf4464d76dd03cb4729882d857cf807bb266f9290022442276a03",
+      "export_sha256": "1c92168224159c7e8ab62b8f24733736272caf79b6e09e10e2e622306f1a0348",
+      "bytes": 2399,
+      "transformation": "CRLF to LF",
+      "previous_inventory_sha256": "1c92168224159c7e8ab62b8f24733736272caf79b6e09e10e2e622306f1a0348"
+    },
+    {
+      "path": "minecraft/helix-minecraft-connector-core/src/main/java/com/casimirbot/helixsensor/snapshot/SectionHasher.java",
+      "canonical_sha256": "7c42457ce09cecddcb53d291bbed04561734f889c96328f04129c0879d2d4dda",
+      "export_sha256": "9dc99a05cc0a07dc1b72ff58414409aa89675a8dd91aca4370c79af0a3ae5cb5",
+      "bytes": 1043,
+      "transformation": "CRLF to LF",
+      "previous_inventory_sha256": "9dc99a05cc0a07dc1b72ff58414409aa89675a8dd91aca4370c79af0a3ae5cb5"
+    },
+    {
+      "path": "minecraft/helix-minecraft-connector-core/src/main/java/com/casimirbot/helixsensor/snapshot/SnapshotBurstController.java",
+      "canonical_sha256": "c1fd3356192af988e49df434c1356218850d85f12ddf071a16a83634116aae86",
+      "export_sha256": "0263fbd5de3bf0971788b9888c09a25843afdbfc8b1cc43002f40678e112e45c",
+      "bytes": 1515,
+      "transformation": "CRLF to LF",
+      "previous_inventory_sha256": "0263fbd5de3bf0971788b9888c09a25843afdbfc8b1cc43002f40678e112e45c"
+    },
+    {
+      "path": "minecraft/helix-minecraft-connector-core/src/main/java/com/casimirbot/helixsensor/snapshot/SnapshotContractGuard.java",
+      "canonical_sha256": "278da54683ebbcbde9468e96222b978c09796df5f99df876ce2fea2a90187ebd",
+      "export_sha256": "a77fe80a9a74641029af73051c760c1015ec42ec446504c960bd6e9e8a72c6b7",
+      "bytes": 1701,
+      "transformation": "CRLF to LF",
+      "previous_inventory_sha256": "a77fe80a9a74641029af73051c760c1015ec42ec446504c960bd6e9e8a72c6b7"
+    },
+    {
+      "path": "minecraft/helix-minecraft-connector-core/src/main/java/com/casimirbot/helixsensor/snapshot/adapters/AffordanceSummaryAdapter.java",
+      "canonical_sha256": "3ba08a7ffa052600746839003e2aa718a825912391f300cd8afd3bf69eb25ae1",
+      "export_sha256": "d1a4643a95e8641ae2c68523b9597c769e060df05605193ecfe8baf47b8a74ed",
+      "bytes": 1260,
+      "transformation": "CRLF to LF",
+      "previous_inventory_sha256": "d1a4643a95e8641ae2c68523b9597c769e060df05605193ecfe8baf47b8a74ed"
+    }
+  ]
+}

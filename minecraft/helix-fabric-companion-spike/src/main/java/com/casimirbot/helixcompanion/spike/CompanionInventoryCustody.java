@@ -15,6 +15,9 @@ import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Items;
 
 /**
  * C2's private, actor-bound inventory/equipment transaction arbiter.
@@ -40,6 +43,7 @@ public final class CompanionInventoryCustody {
     private final CompanionPresenceRuntime presence;
     private final SpikeCompanionEntity actor;
     private final Map<String, SettledTransaction> settled = new HashMap<>();
+    private final Map<String, PlacementReceipt> settledPlacements = new HashMap<>();
     private long revision;
     private boolean released;
 
@@ -404,6 +408,71 @@ public final class CompanionInventoryCustody {
         return revision;
     }
 
+    /** Debits exactly one existing Survival cobblestone after the caller's
+     * native placement guard. The callback must measure the block poststate;
+     * a changed world with failed settlement is uncertain and must be held
+     * for reconciliation, never automatically replayed. */
+    public PlacementReceipt settlePlacement(
+        String transactionId,
+        CompanionPresenceRuntime.ActionLease lease,
+        long expectedRevision,
+        int companionSlot,
+        ItemStack expectedStack,
+        BooleanSupplier nativePlacement
+    ) {
+        return settlePlacement(transactionId, lease, expectedRevision,
+            companionSlot, expectedStack, Items.COBBLESTONE, nativePlacement);
+    }
+
+    /** Resident placement accepts a reviewed block item from actual custody.
+     * The block type is checked by the native placement callback as well. */
+    public PlacementReceipt settlePlacement(
+        String transactionId,
+        CompanionPresenceRuntime.ActionLease lease,
+        long expectedRevision,
+        int companionSlot,
+        ItemStack expectedStack,
+        Item requiredItem,
+        BooleanSupplier nativePlacement
+    ) {
+        if (settledPlacements.containsKey(transactionId)) {
+            throw new CustodyException("companion_placement_already_settled");
+        }
+        if (!(requiredItem instanceof BlockItem)) {
+            throw new CustodyException("placement_block_item_required");
+        }
+        requireSlot(actor.canonicalInventory(), companionSlot, "companion_slot_denied");
+        validate(transactionId, lease, expectedRevision, 1);
+        ItemStack current = actor.canonicalInventory().getItem(companionSlot).copy();
+        if (!ItemStack.matches(current, expectedStack)) {
+            throw new CustodyException("placement_inventory_prestate_mismatch");
+        }
+        if (!current.is(requiredItem) || current.getCount() < 1) {
+            throw new CustodyException(requiredItem == Items.COBBLESTONE
+                ? "placement_cobblestone_unavailable"
+                : "placement_material_unavailable");
+        }
+        StateSnapshot before = snapshot(null);
+        String beforeHash = stateHash(null);
+        try {
+            ItemStack remainder = current.copy();
+            remainder.shrink(1);
+            actor.canonicalInventory().setItem(companionSlot, remainder);
+            requireBackendCommit(nativePlacement);
+            long beforeRevision = revision++;
+            PlacementReceipt receipt = new PlacementReceipt(
+                transactionId, beforeRevision, revision, companionSlot,
+                current.getCount(), remainder.getCount(), beforeHash,
+                stateHash(null), false, true
+            );
+            settledPlacements.put(transactionId, receipt);
+            return receipt;
+        } catch (RuntimeException failure) {
+            restore(before, null);
+            throw rollbackFailure(failure, beforeHash, stateHash(null));
+        }
+    }
+
     public String stateHash(Container external) {
         StringBuilder canonical = new StringBuilder("inventory[");
         appendContainer(canonical, actor.canonicalInventory());
@@ -724,6 +793,25 @@ public final class CompanionInventoryCustody {
                 miningAuthority, craftingAuthority, combatAuthority, worldAuthority,
                 answerAuthority, terminalAuthority
             );
+        }
+    }
+
+    public record PlacementReceipt(
+        String transactionId,
+        long revisionBefore,
+        long revisionAfter,
+        int companionSlot,
+        int itemCountBefore,
+        int itemCountAfter,
+        String inventoryHashBefore,
+        String inventoryHashAfter,
+        boolean replayed,
+        boolean worldAuthority
+    ) {
+        public PlacementReceipt asReplay() {
+            return new PlacementReceipt(transactionId, revisionBefore, revisionAfter,
+                companionSlot, itemCountBefore, itemCountAfter,
+                inventoryHashBefore, inventoryHashAfter, true, worldAuthority);
         }
     }
 

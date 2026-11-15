@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Logger;
@@ -43,6 +44,7 @@ public final class FabricConnectorRuntime implements AutoCloseable {
     private long localTick;
     private String latestSnapshotId;
     private String latestSnapshotTimestamp;
+    private volatile String diagnosticCode = "not_started";
 
     public FabricConnectorRuntime(
         HelixSensorConfig config,
@@ -56,6 +58,7 @@ public final class FabricConnectorRuntime implements AutoCloseable {
 
     public void start(MinecraftServer server) {
         if (!config.enabled()) {
+            diagnosticCode = "disabled";
             logger.info(
                 "Helix Fabric Sensor is installed but disabled. " +
                 "No connector network activity was started."
@@ -63,31 +66,49 @@ public final class FabricConnectorRuntime implements AutoCloseable {
             return;
         }
         if (config.executionEnabled()) {
+            diagnosticCode = "execution_enabled_rejected";
             logger.severe(
                 "Helix Fabric Sensor refuses to start with execution_enabled=true."
             );
             return;
         }
         if (!config.sensorUploadsAllowed()) {
+            diagnosticCode = "sensor_uploads_unavailable";
             logger.severe(
                 "Helix Fabric Sensor requires HTTPS (or loopback HTTP) and a generated room-source credential."
             );
             return;
         }
+        if (!FabricIntegratedWorldIdentity.matchesReviewedWorld(
+            config.worldId(), server
+        )) {
+            diagnosticCode = "reviewed_world_mismatch";
+            logger.warning(
+                "Helix Fabric Sensor paused: this save is not the reviewed integrated world."
+            );
+            return;
+        }
         if (!active.compareAndSet(false, true)) return;
+        diagnosticCode = "manifest_pending";
         this.server = server;
         this.runtimeStatus = new HelixSensorRuntimeStatus(config);
         this.httpClient = new HelixHttpClient(
             config,
             logger,
             runtimeStatus,
-            () -> active.set(false),
+            () -> {
+                active.set(false);
+                diagnosticCode = terminalDiagnosticCode(
+                    runtimeStatus == null ? null : runtimeStatus.lastError
+                );
+            },
             DesktopServiceEndpointResolver::resolve
         );
         this.probeExecutor = new FabricProbeExecutor(
             server,
             config,
-            runtimeStatus
+            runtimeStatus,
+            httpClient.producerEpochRef()
         );
         this.commandRuntime = new FabricCommandRuntime(
             commandConfig,
@@ -136,6 +157,176 @@ public final class FabricConnectorRuntime implements AutoCloseable {
         return admitted.get();
     }
 
+    /** Fixed, credential-free startup result for the operator's in-game status command. */
+    public String diagnosticCode() {
+        return diagnosticCode;
+    }
+
+    static String terminalDiagnosticCode(String lastError) {
+        if (lastError == null) return "terminal_unknown";
+        String code = lastError.split("[:\\s\\[]", 2)[0];
+        return code.matches("[a-z0-9_]{1,64}")
+            ? "terminal_" + code : "terminal_unrecognized";
+    }
+
+    static String terminalRouteDiagnosticCode(
+        String route, HelixHttpClient.IngressResponse response
+    ) {
+        if (response == null ||
+            !route.matches("heartbeat|world_events|probe_result")) {
+            return "terminal_route_unknown";
+        }
+        String code = response.errorCode();
+        String safeCode = code != null && code.matches("[a-z0-9_]{1,64}")
+            ? code : "unrecognized";
+        return "terminal_" + route + "_http_" + response.statusCode() +
+            "_" + safeCode +
+            ("invalid_ingress_receipt".equals(safeCode)
+                ? "_" + terminalBodyCategory(response.body()) : "");
+    }
+
+    static String terminalBodyCategory(String body) {
+        if (body == null || body.isBlank()) return "empty";
+        try {
+            Object value = HelixJson.parse(body);
+            if (!(value instanceof Map<?, ?>)) {
+                return body.stripLeading().startsWith("<")
+                    ? htmlFailureCategory(body) : "non_json";
+            }
+            Map<String, Object> parsed = HelixJson.asObject(value);
+            Object error = parsed.get("error");
+            return error instanceof String code &&
+                code.matches("[a-z0-9_]{1,64}")
+                    ? "json_" + code : "json_other";
+        } catch (RuntimeException ignored) {
+            return body.stripLeading().startsWith("<")
+                ? htmlFailureCategory(body) : "non_json";
+        }
+    }
+
+    private static String htmlFailureCategory(String body) {
+        // These are fixed signatures, never a page title, snippet, or header.
+        // A front end may reject the request before the typed ingress route.
+        String prefix = body.substring(0, Math.min(body.length(), 8_192))
+            .toLowerCase(java.util.Locale.ROOT);
+        if (prefix.contains("cloudflare")) return "html_cloudflare";
+        if (prefix.contains("replit")) return "html_replit";
+        if (prefix.contains("google frontend")) return "html_google_frontend";
+        if (prefix.contains("request blocked") || prefix.contains("web application firewall"))
+            return "html_request_blocked";
+        if (prefix.contains("access denied")) return "html_access_denied";
+        if (prefix.contains("forbidden")) return "html_forbidden";
+        return "html_other";
+    }
+
+    private synchronized void recordTerminalRoute(
+        String route, HelixHttpClient.IngressResponse response
+    ) {
+        if (httpClient != null && httpClient.terminallyPaused() &&
+            diagnosticCode.startsWith("terminal_") &&
+            !diagnosticCode.contains("_http_")) {
+            diagnosticCode = terminalRouteDiagnosticCode(route, response);
+        }
+    }
+
+    public CompletableFuture<HelixHttpClient.IngressResponse> submitPlayerRelease(
+        ServerPlayer player,
+        String audience,
+        boolean allow,
+        int durationHours,
+        String origin
+    ) {
+        if (!active.get() || !admitted.get() || httpClient == null) {
+            throw new IllegalStateException(
+                "The reviewed Fabric source is not admitted."
+            );
+        }
+        Map<String, Object> intent = FabricPlayerReleaseIntent.build(
+            config.roomId(), config.sourceId(), config.worldId(),
+            config.domainAdapter(), player.getUUID(), audience, allow,
+            durationHours, Instant.now(), origin
+        );
+        return httpClient.postPlayerReleaseIntentAsync(
+            HelixJson.stringify(intent)
+        );
+    }
+
+    public CompletableFuture<HelixHttpClient.IngressResponse>
+        requestPlayerReleaseChallenge(
+            ServerPlayer player, String pendingReleaseId, String audience
+        ) {
+        if (!active.get() || !admitted.get() || httpClient == null ||
+            player == null || pendingReleaseId == null)
+            throw new IllegalStateException(
+                "The reviewed Fabric source is not ready for a player challenge."
+            );
+        return httpClient.postPlayerReleaseChallengeAsync(
+            HelixJson.stringify(Map.of(
+                "schema", "helix.minecraft_player_release_challenge_request.v1",
+                "room_id", config.roomId(),
+                "source_id", config.sourceId(),
+                "world_id", config.worldId(),
+                "domain_adapter", config.domainAdapter(),
+                "pending_release_id", pendingReleaseId,
+                "minecraft_uuid", player.getUUID().toString(),
+                "audience", audience
+            ))
+        );
+    }
+
+    ClientPlayerReleaseChallengePayload parsePlayerReleaseChallenge(
+        HelixHttpClient.IngressResponse response,
+        ServerPlayer player,
+        String pendingReleaseId,
+        String audience
+    ) {
+        return FabricPlayerReleaseChallengeWire.challenge(
+            response, player.getUUID(), pendingReleaseId, audience,
+            config.roomId(), config.sourceId(), config.worldId(),
+            Instant.now()
+        );
+    }
+
+    public CompletableFuture<HelixHttpClient.IngressResponse>
+        submitPlayerReleaseProfileProof(
+            ServerPlayer player, ClientPlayerReleaseProofPayload proof
+        ) {
+        if (!active.get() || !admitted.get() || httpClient == null ||
+            player == null || proof == null ||
+            !player.getUUID().toString().equals(
+                proof.fields().minecraftUuid()))
+            throw new IllegalStateException(
+                "The player proof does not match this admitted player."
+            );
+        var fields = proof.fields();
+        Map<String, Object> claimed = new LinkedHashMap<>();
+        claimed.put("playerProfileId", fields.playerProfileId());
+        claimed.put("minecraftUuid", fields.minecraftUuid());
+        claimed.put("pendingReleaseId", fields.pendingReleaseId());
+        claimed.put("actorRef", fields.actorRef());
+        claimed.put("roomId", fields.roomId());
+        claimed.put("bindingId", fields.bindingId());
+        claimed.put("sourceId", fields.sourceId());
+        claimed.put("worldId", fields.worldId());
+        claimed.put("producerEpochRef", fields.producerEpochRef());
+        claimed.put("audience", fields.audience());
+        claimed.put("challengeNonce", fields.challengeNonce());
+        claimed.put("expiresAtMs", fields.expiresAtMs());
+        Map<String, Object> certificate = Map.of(
+            "expiresAtMs", proof.certificateExpiresAtMs(),
+            "publicKeySpkiDerBase64", proof.playerPublicKeySpkiDerBase64(),
+            "keySignatureBase64", proof.certificateSignatureBase64()
+        );
+        return httpClient.postPlayerReleaseProfileProofAsync(
+            HelixJson.stringify(Map.of(
+                "schema", "helix.minecraft_player_release_profile_proof.v1",
+                "claimed", claimed,
+                "certificate", certificate,
+                "playerSignatureBase64Url", proof.playerSignatureBase64Url()
+            ))
+        );
+    }
+
     public HelixSensorRuntimeStatus runtimeStatus() {
         return runtimeStatus;
     }
@@ -154,7 +345,8 @@ public final class FabricConnectorRuntime implements AutoCloseable {
             config,
             ADAPTER_VERSION,
             manifestCreatedAt,
-            List.of("spatial_region", "registry_fact", "recipe_fact")
+            List.of("spatial_region", "companion_poststate", "companion_region",
+                "registry_fact", "recipe_fact")
         );
         httpClient
             .postManifestAsync(HelixJson.stringify(manifest))
@@ -162,12 +354,14 @@ public final class FabricConnectorRuntime implements AutoCloseable {
                 manifestInFlight.set(false);
                 if (error != null) {
                     admitted.set(false);
+                    diagnosticCode = "manifest_transport_error";
                     logger.warning(
                         "Helix Fabric Sensor manifest transport failed."
                     );
                     return;
                 }
                 if (response.success()) {
+                    diagnosticCode = "admitted";
                     boolean recovered = admitted.compareAndSet(false, true);
                     if (recovered) {
                         logger.info(
@@ -185,6 +379,10 @@ public final class FabricConnectorRuntime implements AutoCloseable {
                     return;
                 }
                 admitted.set(false);
+                String code = response.errorCode();
+                diagnosticCode = "manifest_http_" + response.statusCode() +
+                    "_" + (code != null && code.matches("[a-z0-9_:-]{1,64}")
+                        ? code : "unrecognized");
                 if (
                     !"client_backoff".equals(response.errorCode()) &&
                     !"client_terminally_paused".equals(response.errorCode())
@@ -314,6 +512,7 @@ public final class FabricConnectorRuntime implements AutoCloseable {
             .postHeartbeatAsync(HelixJson.stringify(heartbeat))
             .whenComplete((response, error) -> {
                 heartbeatInFlight.set(false);
+                recordTerminalRoute("heartbeat", response);
                 if (error != null) {
                     logger.warning(
                         "Helix Fabric Sensor heartbeat transport failed."
@@ -327,37 +526,48 @@ public final class FabricConnectorRuntime implements AutoCloseable {
             runtimeStatus.recordSnapshotSkipped();
             return;
         }
-        long started = System.nanoTime();
-        FabricSnapshotBuilder.SnapshotBatch batch =
-            FabricSnapshotBuilder.build(server, config, sourceTick());
-        String json = HelixJson.stringify(batch.payload());
-        runtimeStatus.recordPayload(
-            json.getBytes(StandardCharsets.UTF_8).length,
-            Math.max(0L, (System.nanoTime() - started) / 1_000_000L),
-            "Fabric actor, inventory, entity, local-map, focus, and affordance snapshot"
-        );
-        httpClient
-            .postWorldEventBatchAsync(json)
-            .whenComplete((response, error) -> {
-                snapshotInFlight.set(false);
-                if (error == null && response != null && response.success()) {
-                    latestSnapshotId = batch.snapshotId();
-                    latestSnapshotTimestamp = batch.snapshotTimestamp();
-                } else if (error != null) {
-                    logger.warning(
-                        "Helix Fabric Sensor snapshot transport failed."
-                    );
-                } else if (response != null) {
-                    logger.warning(
-                        "Helix Fabric Sensor snapshot was rejected: " +
-                        response.failureSummary()
-                    );
-                } else {
-                    logger.warning(
-                        "Helix Fabric Sensor snapshot returned no receipt."
-                    );
-                }
-            });
+        try {
+            long started = System.nanoTime();
+            FabricSnapshotBuilder.SnapshotBatch batch =
+                FabricSnapshotBuilder.build(server, config, sourceTick());
+            String json = HelixJson.stringify(batch.payload());
+            runtimeStatus.recordPayload(
+                json.getBytes(StandardCharsets.UTF_8).length,
+                Math.max(0L, (System.nanoTime() - started) / 1_000_000L),
+                "Fabric actor, inventory, entity, local-map, focus, and affordance snapshot"
+            );
+            httpClient
+                .postWorldEventBatchAsync(json)
+                .whenComplete((response, error) -> {
+                    snapshotInFlight.set(false);
+                    recordTerminalRoute("world_events", response);
+                    if (error == null && response != null && response.success()) {
+                        latestSnapshotId = batch.snapshotId();
+                        latestSnapshotTimestamp = batch.snapshotTimestamp();
+                    } else if (error != null) {
+                        logger.warning(
+                            "Helix Fabric Sensor snapshot transport failed."
+                        );
+                    } else if (response != null) {
+                        logger.warning(
+                            "Helix Fabric Sensor snapshot was rejected: " +
+                            response.failureSummary()
+                        );
+                    } else {
+                        logger.warning(
+                            "Helix Fabric Sensor snapshot returned no receipt."
+                        );
+                    }
+                });
+        } catch (RuntimeException error) {
+            snapshotInFlight.set(false);
+            runtimeStatus.recordSnapshotPreparationFailure(
+                error.getClass().getSimpleName()
+            );
+            logger.warning(
+                "Helix Fabric Sensor snapshot preparation failed; a later tick will retry."
+            );
+        }
     }
 
     private void pollProbes() {
@@ -365,6 +575,12 @@ public final class FabricConnectorRuntime implements AutoCloseable {
         httpClient
             .getPendingProbesAsync()
             .whenComplete((body, error) -> {
+                if (httpClient.terminallyPaused() &&
+                    diagnosticCode.startsWith("terminal_") &&
+                    !diagnosticCode.contains("_http_")) {
+                    diagnosticCode = "probes_pending_" +
+                        terminalDiagnosticCode(runtimeStatus.lastError);
+                }
                 if (error != null) {
                     pollInFlight.set(false);
                     logger.warning(

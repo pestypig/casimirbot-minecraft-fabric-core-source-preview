@@ -11,6 +11,109 @@ import org.junit.jupiter.api.Test;
 
 final class FluidSequenceEngineTest {
     @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "HELIX_NATIVE_MODEL_SELECTED_DETOUR", matches = "1")
+    void executesOnlyTheModelSelectedCompiledDetour() throws Exception {
+        Map<String, Object> selected = com.casimirbot.helixsensor.HelixJson.asObject(
+            com.casimirbot.helixsensor.HelixJson.parse(java.nio.file.Files.readString(
+                java.nio.file.Path.of("build", "model-selected-detour-slice.json"))));
+        Map<String, Object> source = com.casimirbot.helixsensor.HelixJson.asObject(selected.get("source"));
+        Map<String, Object> artifact = com.casimirbot.helixsensor.HelixJson.asObject(selected.get("artifact"));
+        Map<String, Object> arguments = com.casimirbot.helixsensor.HelixJson.asObject(artifact.get("arguments"));
+        assertEquals("plan:detour", source.get("plan_id"));
+        assertEquals(source.get("plan_id"), arguments.get("sequence_id"));
+        assertTrue(String.valueOf(selected.get("decision_id")).startsWith("decision:"));
+        assertEquals("detour:one", selected.get("choice_id"));
+        assertEquals("event:two", selected.get("checkpoint_event_id"));
+        assertEquals("request:detour", selected.get("action_request_id"));
+        FakeBridge bridge = new FakeBridge();
+        FluidSequenceEngine engine = new FluidSequenceEngine(bridge);
+        engine.begin(arguments);
+        WorkflowStep first = engine.step(1);
+        assertEquals(WorkflowStepStatus.RUNNING, first.status());
+        assertEquals("navigation_align", ((Map<?, ?>) first.measurements()
+            .get("resident_child_navigation_reaction")).get("local_reaction_code"));
+        assertFalse(bridge.movement.forward(), "Camera alignment must not invent forward movement");
+        WorkflowStep finalStep = null;
+        boolean advanced = false;
+        for (int tick = 2; tick <= 12; tick++) {
+            bridge.snapshot = new PlayerSnapshot(true, Math.min(1.0, (tick - 1) * 0.2),
+                64, 65.62, 0, -90, 0, 20, true, false, false, null);
+            finalStep = engine.step(tick);
+            advanced |= bridge.movement.forward();
+            if (finalStep.status() != WorkflowStepStatus.RUNNING) break;
+        }
+        assertNotNull(finalStep);
+        assertTrue(advanced, "The native controller must advance after alignment");
+        assertEquals(WorkflowStepStatus.SUCCEEDED, finalStep.status());
+        assertTrue(bridge.released);
+        assertFalse(bridge.movement.forward());
+        java.nio.file.Files.writeString(
+            java.nio.file.Path.of("build", "native-model-selected-detour-result.json"),
+            com.casimirbot.helixsensor.HelixJson.stringifyIncludingNulls(Map.of(
+                "decision_id", selected.get("decision_id"),
+                "choice_id", selected.get("choice_id"),
+                "checkpoint_event_id", selected.get("checkpoint_event_id"),
+                "action_request_id", selected.get("action_request_id"),
+                "plan_id", source.get("plan_id"),
+                "plan_hash", source.get("plan_hash"),
+                "terminal_status", finalStep.status().name(),
+                "controls_released", bridge.released,
+                "final_x", bridge.snapshot.x(),
+                "player_motion_performed", finalStep.measurements().get("player_motion_performed")
+            )));
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "HELIX_NATIVE_COMPILED_HANDOFF", matches = "1")
+    void serverCompiledNavigationReactsLocallyToCollisionAndHazard() throws Exception {
+        Map<String, Object> compiled = com.casimirbot.helixsensor.HelixJson.asObject(
+            com.casimirbot.helixsensor.HelixJson.parse(java.nio.file.Files.readString(
+                java.nio.file.Path.of("build", "server-compiled-navigation-slice.json"))));
+        Map<String, Object> arguments = com.casimirbot.helixsensor.HelixJson.asObject(
+            com.casimirbot.helixsensor.HelixJson.asObject(compiled.get("artifact")).get("arguments"));
+        FakeBridge bridge = new FakeBridge();
+        FluidSequenceEngine engine = new FluidSequenceEngine(bridge);
+        engine.begin(arguments);
+
+        WorkflowStep advancing = engine.step(1);
+        Map<?, ?> advance = (Map<?, ?>) advancing.measurements().get("resident_child_navigation_reaction");
+        assertEquals(WorkflowStepStatus.RUNNING, advancing.status());
+        assertEquals("navigation_advance", advance.get("local_reaction_code"));
+        assertTrue(bridge.movement.forward());
+
+        bridge.snapshot = new PlayerSnapshot(true, 0, 64, 65.62, 0, 0, 0, 20,
+            true, true, false, null);
+        WorkflowStep colliding = engine.step(2);
+        Map<?, ?> collision = (Map<?, ?>) colliding.measurements().get("resident_child_navigation_reaction");
+        assertEquals("navigation_collision_jump", collision.get("local_reaction_code"));
+        assertEquals(true, collision.get("horizontal_collision"));
+        assertTrue(bridge.movement.jump());
+
+        bridge.locomotionSafety = new LocomotionSafetyEnvelope.Check(
+            LocomotionSafetyEnvelope.Decision.refuse("locomotion_predicted_lava"),
+            Map.of("reason_code", "locomotion_predicted_lava")
+        );
+        WorkflowStep stopped = engine.step(3);
+        Map<?, ?> hazard = (Map<?, ?>) stopped.measurements().get("resident_child_navigation_reaction");
+        assertEquals("navigation_safety_stop", hazard.get("local_reaction_code"));
+        assertEquals("locomotion_predicted_lava", hazard.get("reason_code"));
+        assertEquals(WorkflowStepStatus.RUNNING, stopped.status(),
+            "The parent may consume one transition tick, but controls must release now");
+        assertFalse(bridge.movement.forward());
+        assertTrue(bridge.released);
+        assertEquals(WorkflowStepStatus.FAILED, engine.step(4).status());
+        assertFalse(bridge.movement.forward());
+        java.nio.file.Files.writeString(
+            java.nio.file.Path.of("build", "native-navigation-reaction-slice.json"),
+            com.casimirbot.helixsensor.HelixJson.stringifyIncludingNulls(Map.of(
+                "advance", advance, "collision", collision, "hazard", hazard,
+                "controls_released", bridge.released,
+                "terminal_status", WorkflowStepStatus.FAILED.name()
+            ))
+        );
+    }
+
+    @Test
     @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "HELIX_NATIVE_COMPILED_HANDOFF", matches = "1")
     void continuousServerCompiledChainHasNoReleasedTickAcrossThreeHandoffs() throws Exception {
         Object raw = com.casimirbot.helixsensor.HelixJson.parse(java.nio.file.Files.readString(
@@ -1113,6 +1216,48 @@ final class FluidSequenceEngineTest {
         assertEquals(true, terminal.measurements().get("inventory_mutation_performed"));
         assertEquals(1, bridge.scopedReleaseCount);
         assertEquals(0, bridge.globalReleaseCount);
+    }
+
+    @Test
+    void embeddedNavigationCarriesOnlyMeasuredReactionIntoResidentProgress() {
+        FakeBridge bridge = new FakeBridge();
+        FluidSequenceEngine engine = new FluidSequenceEngine(bridge);
+        engine.begin(sequence("node:navigate", List.of(), List.of(
+            Map.of("node_id", "node:navigate", "node_kind", "workflow_action",
+                "earliest_tick", 0, "timeout_ticks", 40,
+                "action", Map.of("action_kind", "navigate_to",
+                    "destination", Map.of("x", 0.0, "y", 64.0, "z", 8.0),
+                    "arrival_radius", 0.25, "allow_sprint", false,
+                    "allow_dig", false, "allow_place", false,
+                    "engine_preference", "native_fabric"),
+                "on_success", "node:done", "on_failure", "node:failed"),
+            terminal("node:done", "succeeded"), terminal("node:failed", "failed")
+        )));
+
+        WorkflowStep first = engine.step(1);
+        Map<?, ?> advance = (Map<?, ?>) first.measurements().get("resident_child_navigation_reaction");
+        assertEquals("node:navigate", advance.get("node_id"));
+        assertEquals("navigation_advance", advance.get("local_reaction_code"));
+        assertEquals(8.0, advance.get("distance_to_target_blocks"));
+        assertFalse(advance.containsKey("action_kind"));
+
+        bridge.snapshot = new PlayerSnapshot(
+            true, 0, 64, 65.62, 0, 0, 0, 20, true, true, false, null
+        );
+        WorkflowStep collisionStep = engine.step(2);
+        Map<?, ?> collision = (Map<?, ?>) collisionStep.measurements().get("resident_child_navigation_reaction");
+        assertEquals("navigation_collision_jump", collision.get("local_reaction_code"));
+        assertEquals(true, collision.get("horizontal_collision"));
+
+        bridge.locomotionSafety = new LocomotionSafetyEnvelope.Check(
+            LocomotionSafetyEnvelope.Decision.refuse("locomotion_predicted_lava"),
+            Map.of("reason_code", "locomotion_predicted_lava")
+        );
+        WorkflowStep stopped = engine.step(3);
+        Map<?, ?> hazard = (Map<?, ?>) stopped.measurements().get("resident_child_navigation_reaction");
+        assertEquals("navigation_safety_stop", hazard.get("local_reaction_code"));
+        assertEquals("locomotion_predicted_lava", hazard.get("reason_code"));
+        assertTrue(bridge.released);
     }
 
     @Test

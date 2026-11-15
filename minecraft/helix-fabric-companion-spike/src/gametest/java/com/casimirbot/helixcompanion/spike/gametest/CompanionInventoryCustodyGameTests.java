@@ -8,15 +8,77 @@ import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 
 public final class CompanionInventoryCustodyGameTests {
     private static final String PROFILE_HASH =
         CompanionCustodyA1EvidenceWriter.controllerArtifactHash();
+
+    @GameTest(maxTicks = 40, skyAccess = false)
+    public void c2CompanionSurvivalInventorySurvivesWorldSerialization(
+        GameTestHelper helper) {
+        SpikeCompanionEntity original = helper.spawn(
+            HelixCompanionSpikeMod.SPIKE_COMPANION, new BlockPos(1, 1, 1));
+        original.canonicalInventory().setItem(0,
+            new ItemStack(Items.COBBLESTONE, 64));
+        original.canonicalInventory().setItem(1,
+            new ItemStack(Items.COBBLESTONE, 63));
+        TagValueOutput output = TagValueOutput.createWithContext(
+            ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+        original.saveWithoutId(output);
+        CompoundTag saved = output.buildResult();
+        original.discard();
+        SpikeCompanionEntity restored = helper.spawn(
+            HelixCompanionSpikeMod.SPIKE_COMPANION, new BlockPos(2, 1, 1));
+        restored.load(TagValueInput.create(ProblemReporter.DISCARDING,
+            helper.getLevel().registryAccess(), saved));
+        helper.assertTrue(restored.canonicalInventory().countItem(
+            Items.COBBLESTONE) == 127 &&
+            restored.canonicalInventory().getItem(0).getCount() == 64 &&
+            restored.canonicalInventory().getItem(1).getCount() == 63,
+            Component.literal("The companion must retain its actual Survival kit across world save/load."));
+        restored.discard();
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 40, skyAccess = false)
+    public void c2ThreeCobblestoneStacksHaveCountedPickupReceipts(GameTestHelper helper) {
+        Fixture fixture = fixture(helper, "three-cobble-stacks", 100L);
+        SimpleContainer supplied = new SimpleContainer(3);
+        for (int slot = 0; slot < 3; slot++)
+            supplied.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+        AtomicInteger backendCommits = new AtomicInteger();
+        for (int slot = 0; slot < 3; slot++) {
+            long expectedRevision = fixture.custody().revision();
+            String transactionId = "tx:c2:cobble:" + slot;
+            CompanionInventoryCustody.Receipt receipt = fixture.custody().pickup(
+                transactionId, fixture.lease(), expectedRevision,
+                supplied, slot, 64, () -> { backendCommits.incrementAndGet(); return true; }
+            );
+            CompanionInventoryCustody.Receipt replay = fixture.custody().pickup(
+                transactionId, fixture.lease(), expectedRevision,
+                supplied, slot, 64, () -> { backendCommits.incrementAndGet(); return true; }
+            );
+            helper.assertTrue(receipt.sourceDelta() == -64 &&
+                receipt.destinationDelta() == 64 && replay.replayed() &&
+                fixture.custody().revision() == expectedRevision + 1,
+                Component.literal("Each supplied stack must have one canonical pickup receipt."));
+        }
+        helper.assertTrue(supplied.isEmpty() &&
+            fixture.actor().canonicalInventory().countItem(Items.COBBLESTONE) == 192 &&
+            backendCommits.get() == 3 && fixture.custody().revision() == 4,
+            Component.literal("Three 64-item stacks must be conserved without replay debit."));
+        fixture.presence().cleanup("cleanup:c2:three-cobble-stacks", "completed", true);
+        helper.succeed();
+    }
 
     @GameTest(maxTicks = 40, skyAccess = false)
     public void c2A0ExactPickupEquipUnequipTransferAndRetry(GameTestHelper helper) {

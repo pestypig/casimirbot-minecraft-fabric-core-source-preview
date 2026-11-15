@@ -152,7 +152,7 @@ public final class CompanionPresenceRuntime {
         actorLeaseId = null;
         effectLeaseId = null;
         observationRevision++;
-        if (discardActor) {
+        if (discardActor && !actor.hasCanonicalItems()) {
             actor.discard();
         }
         cleaned = true;
@@ -203,6 +203,10 @@ public final class CompanionPresenceRuntime {
 
     public String incarnationId() {
         return incarnationId;
+    }
+
+    public String companionId() {
+        return profile.companionId();
     }
 
     public long observationRevision() {

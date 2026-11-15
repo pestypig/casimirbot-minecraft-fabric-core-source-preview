@@ -41,6 +41,20 @@ final class FabricSpatialSurveyTest {
     }
 
     @Test
+    void prioritizesAReviewedFootprintWithoutExpandingTheWireBudget() {
+        var offsets = FabricSpatialSurvey.orderedOffsets(7, 3, -3);
+        assertEquals(225, offsets.size());
+        assertEquals(new FabricSpatialSurvey.ColumnOffset(3, -3), offsets.get(0));
+        var firstRing = offsets.subList(0, 49);
+        for (int dx = 0; dx <= 6; dx++) {
+            for (int dz = -6; dz <= 0; dz++) {
+                assertTrue(firstRing.contains(
+                    new FabricSpatialSurvey.ColumnOffset(dx, dz)));
+            }
+        }
+    }
+
+    @Test
     void trimsBoundedEvidenceWithExplicitCompletenessReceipts() {
         List<Map<String, Object>> columns = repeatedPayloads(20, 2_500);
         List<Map<String, Object>> anchors = repeatedPayloads(10, 1_000);

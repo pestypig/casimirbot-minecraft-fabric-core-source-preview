@@ -107,6 +107,7 @@ public final class HelixHttpClient implements Closeable {
     private final AtomicBoolean terminallyPaused = new AtomicBoolean(false);
     private final AtomicInteger failureCount = new AtomicInteger(0);
     private final Object queueLock = new Object();
+    private final ArrayDeque<PendingRequest> playerReleaseRequests = new ArrayDeque<>();
     private final ArrayDeque<PendingRequest> controlPlaneRequests = new ArrayDeque<>();
     private final ArrayDeque<PendingRequest> priorityRequests = new ArrayDeque<>();
     private final ArrayDeque<PendingRequest> ordinaryRequests = new ArrayDeque<>();
@@ -115,6 +116,7 @@ public final class HelixHttpClient implements Closeable {
     private volatile long backoffUntilMs = 0L;
 
     enum RequestLane {
+        PLAYER_RELEASE,
         PRIORITY,
         CONTROL_PLANE,
         ORDINARY,
@@ -122,14 +124,26 @@ public final class HelixHttpClient implements Closeable {
     }
 
     static RequestLane nextRequestLane(
+        boolean playerReleaseWaiting,
         boolean priorityWaiting,
         boolean controlPlaneWaiting,
         boolean ordinaryWaiting
     ) {
+        if (playerReleaseWaiting) return RequestLane.PLAYER_RELEASE;
         if (priorityWaiting) return RequestLane.PRIORITY;
         if (controlPlaneWaiting) return RequestLane.CONTROL_PLANE;
         if (ordinaryWaiting) return RequestLane.ORDINARY;
         return RequestLane.NONE;
+    }
+
+    static RequestLane laneFor(String path, boolean priority,
+        boolean controlPlane) {
+        // A player's explicit sharing request must not wait behind a stream
+        // of probe polls. Manifests and heartbeats retain their own lane.
+        if (controlPlane && path.startsWith("/player-release"))
+            return RequestLane.PLAYER_RELEASE;
+        if (controlPlane) return RequestLane.CONTROL_PLANE;
+        return priority ? RequestLane.PRIORITY : RequestLane.ORDINARY;
     }
 
     static boolean retryMayContinue(
@@ -223,6 +237,39 @@ public final class HelixHttpClient implements Closeable {
         ), json);
     }
 
+    public CompletableFuture<IngressResponse> postPlayerReleaseIntentAsync(String json) {
+        if (!roomIngressEndpoint) {
+            return CompletableFuture.completedFuture(new IngressResponse(
+                0, "", "", 0L, "room_source_binding_required",
+                "Player release requires a reviewed room source.",
+                false, false, false, false
+            ));
+        }
+        return enqueue("/player-release", json, false, true, true);
+    }
+
+    public CompletableFuture<IngressResponse> postPlayerReleaseChallengeAsync(
+        String json
+    ) {
+        if (!roomIngressEndpoint) return CompletableFuture.completedFuture(
+            new IngressResponse(0, "", "", 0L,
+                "room_source_binding_required",
+                "Player challenge requires a reviewed room source.",
+                false, false, false, false));
+        return enqueue("/player-release/challenge", json, false, true, true);
+    }
+
+    public CompletableFuture<IngressResponse> postPlayerReleaseProfileProofAsync(
+        String json
+    ) {
+        if (!roomIngressEndpoint) return CompletableFuture.completedFuture(
+            new IngressResponse(0, "", "", 0L,
+                "room_source_binding_required",
+                "Player proof requires a reviewed room source.",
+                false, false, false, false));
+        return enqueue("/player-release/profile-proof", json, false, true, true);
+    }
+
     public CompletableFuture<IngressResponse> postManifestAsync(String json) {
         return enqueue(
             route(
@@ -287,6 +334,7 @@ public final class HelixHttpClient implements Closeable {
         return terminallyPaused.get();
     }
 
+
     private CompletableFuture<IngressResponse> enqueue(String path, String body, boolean get) {
         return enqueue(path, body, get, false, false);
     }
@@ -338,7 +386,10 @@ public final class HelixHttpClient implements Closeable {
                 displaced.completion().complete(rejected);
             }
             queuedRequestCount++;
-            if (controlPlane) {
+            RequestLane lane = laneFor(path, priority, controlPlane);
+            if (lane == RequestLane.PLAYER_RELEASE) {
+                playerReleaseRequests.addLast(pending);
+            } else if (lane == RequestLane.CONTROL_PLANE) {
                 // A manifest re-establishes the admission contract and must run
                 // before an already queued heartbeat. Heartbeats otherwise retain
                 // FIFO order while staying ahead of probe polling and telemetry.
@@ -348,7 +399,8 @@ public final class HelixHttpClient implements Closeable {
                     controlPlaneRequests.addLast(pending);
                 }
             } else {
-                (priority ? priorityRequests : ordinaryRequests).addLast(pending);
+                (lane == RequestLane.PRIORITY
+                    ? priorityRequests : ordinaryRequests).addLast(pending);
             }
             pumpLocked();
             return pending.completion();
@@ -381,10 +433,12 @@ public final class HelixHttpClient implements Closeable {
     private void pumpLocked() {
         if (requestInFlight) return;
         PendingRequest pending = switch (nextRequestLane(
+            !playerReleaseRequests.isEmpty(),
             !priorityRequests.isEmpty(),
             !controlPlaneRequests.isEmpty(),
             !ordinaryRequests.isEmpty()
         )) {
+            case PLAYER_RELEASE -> playerReleaseRequests.pollFirst();
             case PRIORITY -> priorityRequests.pollFirst();
             case CONTROL_PLANE -> controlPlaneRequests.pollFirst();
             case ORDINARY -> ordinaryRequests.pollFirst();
@@ -562,7 +616,8 @@ public final class HelixHttpClient implements Closeable {
 
     private boolean priorityRequestWaiting() {
         synchronized (queueLock) {
-            return !priorityRequests.isEmpty();
+            return !playerReleaseRequests.isEmpty() ||
+                !priorityRequests.isEmpty();
         }
     }
 
@@ -848,6 +903,8 @@ public final class HelixHttpClient implements Closeable {
         String routePath = query < 0 ? path : path.substring(0, query);
         return switch (routePath) {
             case "/world-events/batch" -> "world_event_batch";
+            case "/player-release", "/player-release/challenge",
+                "/player-release/profile-proof" -> "player_release";
             case "/manifest" -> "manifest";
             case "/heartbeat" -> "heartbeat";
             case "/probes/pending" -> "probe_requests";
