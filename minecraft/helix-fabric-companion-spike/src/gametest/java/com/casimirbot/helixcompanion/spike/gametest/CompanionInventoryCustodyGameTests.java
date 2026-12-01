@@ -4,23 +4,103 @@ import com.casimirbot.helixcompanion.spike.CompanionInventoryCustody;
 import com.casimirbot.helixcompanion.spike.CompanionPresenceRuntime;
 import com.casimirbot.helixcompanion.spike.HelixCompanionSpikeMod;
 import com.casimirbot.helixcompanion.spike.SpikeCompanionEntity;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 
 public final class CompanionInventoryCustodyGameTests {
     private static final String PROFILE_HASH =
         CompanionCustodyA1EvidenceWriter.controllerArtifactHash();
+
+    @GameTest(maxTicks = 40, skyAccess = false)
+    public void c4CraftsAndEquipsStonePickaxeFromCanonicalSurvivalInventory(GameTestHelper helper) {
+        Fixture fixture = fixture(helper, "craft-pickaxe", 100L);
+        var inventory = fixture.actor().canonicalInventory();
+        var custody = fixture.custody();
+        inventory.setItem(0, new ItemStack(Items.OAK_LOG));
+        inventory.setItem(1, new ItemStack(Items.COBBLESTONE, 3));
+        var tablePosition = new BlockPos(3, 1, 1);
+        helper.setBlock(tablePosition, Blocks.CRAFTING_TABLE);
+        var table = helper.absolutePos(tablePosition);
+
+        var planks = custody.craft("craft:planks", fixture.lease(), custody.revision(),
+            ResourceLocation.withDefaultNamespace("oak_planks"),
+            ResourceLocation.withDefaultNamespace("oak_planks"),
+            List.of(0, -1, -1, -1), null, () -> true);
+        helper.assertTrue(planks.sourceDelta() == -1 && planks.destinationDelta() == 4 &&
+            inventory.countItem(Items.OAK_LOG) == 0 && inventory.countItem(Items.OAK_PLANKS) == 4,
+            Component.literal("Crafting must consume one log and produce four canonical planks."));
+
+        var sticks = custody.craft("craft:sticks", fixture.lease(), custody.revision(),
+            ResourceLocation.withDefaultNamespace("stick"),
+            ResourceLocation.withDefaultNamespace("stick"),
+            List.of(0, -1, 0, -1), null, () -> true);
+        helper.assertTrue(sticks.sourceDelta() == -2 && inventory.countItem(Items.STICK) == 4,
+            Component.literal("The trimmed personal grid must craft sticks from exactly two planks."));
+
+        long before = custody.revision();
+        var grid = List.of(1, 1, 1, -1, 2, -1, -1, 2, -1);
+        var recipe = ResourceLocation.withDefaultNamespace("stone_pickaxe");
+        AtomicInteger backendCommits = new AtomicInteger();
+        var pickaxe = custody.craft("craft:pickaxe", fixture.lease(), before,
+            recipe, recipe, grid, table, () -> { backendCommits.incrementAndGet(); return true; });
+        var replay = custody.craft("craft:pickaxe", fixture.lease(), before,
+            recipe, recipe, grid, table, () -> { backendCommits.incrementAndGet(); return false; });
+        helper.assertTrue(pickaxe.sourceDelta() == -5 && pickaxe.destinationDelta() == 1 &&
+            replay.replayed() && backendCommits.get() == 1 &&
+            inventory.countItem(Items.COBBLESTONE) == 0 && inventory.countItem(Items.STICK) == 2 &&
+            inventory.countItem(Items.STONE_PICKAXE) == 1,
+            Component.literal("The table recipe must consume three cobblestone and two sticks once."));
+        assertCode(helper, "companion_custody_idempotency_conflict",
+            () -> custody.craft("craft:pickaxe", fixture.lease(), before, recipe,
+                ResourceLocation.withDefaultNamespace("wooden_pickaxe"),
+                grid, table, () -> true));
+        custody.equip("craft:equip-pickaxe", fixture.lease(), custody.revision(),
+            1, EquipmentSlot.MAINHAND, () -> true);
+        helper.assertTrue(fixture.actor().getMainHandItem().is(Items.STONE_PICKAXE) &&
+            inventory.countItem(Items.STONE_PICKAXE) == 0,
+            Component.literal("Equipping must move the crafted pickaxe into the actor's hand."));
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 40, skyAccess = false)
+    public void c4CraftRejectsUnavailableRecipeAndRollsBackOnDeniedCommit(GameTestHelper helper) {
+        Fixture fixture = fixture(helper, "craft-rollback", 100L);
+        var inventory = fixture.actor().canonicalInventory();
+        var custody = fixture.custody();
+        inventory.setItem(0, new ItemStack(Items.OAK_LOG));
+        long before = custody.revision();
+        var grid = List.of(0, -1, -1, -1);
+        var output = ResourceLocation.withDefaultNamespace("oak_planks");
+        assertCode(helper, "craft_recipe_unavailable", () -> custody.craft("craft:unavailable",
+            fixture.lease(), before, ResourceLocation.withDefaultNamespace("missing_recipe"),
+            output, grid, null, () -> true));
+        assertCode(helper, "craft_ingredient_missing", () -> custody.craft("craft:missing-input",
+            fixture.lease(), before, output, output, List.of(1, -1, -1, -1), null, () -> true));
+        assertCode(helper, "craft_table_unavailable", () -> custody.craft("craft:missing-table",
+            fixture.lease(), before, output, output, List.of(0, -1, -1, -1, -1, -1, -1, -1, -1),
+            helper.absolutePos(new BlockPos(3, 1, 1)), () -> true));
+        String original = custody.stateHash(null);
+        assertCode(helper, "companion_custody_backend_failure", () -> custody.craft("craft:interrupted",
+            fixture.lease(), before, output, output, grid, null, () -> false));
+        helper.assertTrue(custody.revision() == before && original.equals(custody.stateHash(null)) &&
+            inventory.countItem(Items.OAK_LOG) == 1 && inventory.countItem(Items.OAK_PLANKS) == 0,
+            Component.literal("Rejected or interrupted crafting must preserve ingredients and the revision."));
+        helper.succeed();
+    }
 
     @GameTest(maxTicks = 40, skyAccess = false)
     public void c2CompanionSurvivalInventorySurvivesWorldSerialization(

@@ -1,0 +1,18 @@
+{
+  "canonical_commit": "91570f9ef7ba68e52855ed0008e03713346d1338",
+  "scope": "Selected first-party Companion chest transfer, inventory custody and GameTest sources. Other preview files retain their existing revisions. Minecraft, Fabric, Gson and the complete private host are external dependencies.",
+  "files": [
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentChestTransfer.java",
+      "sha256": "d3588c00661b291e8e6cb2531f9f1a921e33c0ad8c89a33b3f80e521c2bbd3a2"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionInventoryCustody.java",
+      "sha256": "1b9ce16148f07c7e8fcc9931902d6bfcd861e119a1aeba9115bd899d744d3f40"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/gametest/java/com/casimirbot/helixcompanion/spike/gametest/CompanionInventoryCustodyGameTests.java",
+      "sha256": "fd30041384ece8dd5843bc6beb7ce9ff873246cb029a6282b16f6afdb02fcbcf"
+    }
+  ]
+}

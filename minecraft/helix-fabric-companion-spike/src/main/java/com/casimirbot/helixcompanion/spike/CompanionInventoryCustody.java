@@ -10,7 +10,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -18,6 +23,14 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * C2's private, actor-bound inventory/equipment transaction arbiter.
@@ -31,7 +44,7 @@ import net.minecraft.world.item.Items;
  */
 public final class CompanionInventoryCustody {
     public static final String PROFILE_ID = "resident.minecraft.companion-custody.v1";
-    private static final List<EquipmentSlot> EQUIPMENT_SLOTS = List.of(
+    static final List<EquipmentSlot> EQUIPMENT_SLOTS = List.of(
         EquipmentSlot.MAINHAND,
         EquipmentSlot.OFFHAND,
         EquipmentSlot.HEAD,
@@ -140,12 +153,43 @@ public final class CompanionInventoryCustody {
         );
     }
 
+    Receipt transferReviewedChest(String transactionId,
+        CompanionPresenceRuntime.ActionLease lease, long expectedRevision,
+        boolean withdraw, Container chest, int chestSlot, int actorSlot,
+        int count, BooleanSupplier verifyPoststate) {
+        Container actorInventory = actor.canonicalInventory();
+        requireSlot(chest, chestSlot, "resident_chest_slot_denied");
+        requireSlot(actorInventory, actorSlot, "companion_slot_denied");
+        Container source = withdraw ? chest : actorInventory;
+        Container destination = withdraw ? actorInventory : chest;
+        int sourceSlot = withdraw ? chestSlot : actorSlot;
+        int destinationSlot = withdraw ? actorSlot : chestSlot;
+        String operation = withdraw ? "withdraw_from_chest" : "deposit_to_chest";
+        String effectFingerprint = fingerprint(operation, expectedRevision, sourceSlot,
+            destinationSlot, ItemStack.EMPTY, count, "reviewed_chest");
+        Receipt replay = replay(transactionId, effectFingerprint);
+        if (replay != null) return replay;
+        validate(transactionId, lease, expectedRevision, count);
+        if (source.getItem(sourceSlot).isEmpty() || source.getItem(sourceSlot).getCount() < count)
+            throw new CustodyException("resident_chest_source_insufficient");
+        return transact(transactionId, effectFingerprint, operation, source, sourceSlot,
+            destination, destinationSlot, count, null, verifyPoststate);
+    }
+
     public Receipt equip(
         String transactionId,
         CompanionPresenceRuntime.ActionLease lease,
         long expectedRevision,
         int companionSlot,
         EquipmentSlot equipmentSlot,
+        BooleanSupplier backendCommit
+    ) {
+        return equip(transactionId, lease, expectedRevision, companionSlot, equipmentSlot, null, backendCommit);
+    }
+
+    Receipt equip(
+        String transactionId, CompanionPresenceRuntime.ActionLease lease, long expectedRevision,
+        int companionSlot, EquipmentSlot equipmentSlot, EquippedItem expectedEquipped,
         BooleanSupplier backendCommit
     ) {
         requireEquipmentSlot(equipmentSlot);
@@ -158,23 +202,37 @@ public final class CompanionInventoryCustody {
             companionSlot,
             equipmentSlot.ordinal(),
             ItemStack.EMPTY,
-            inventoryBefore.getCount(),
-            equipmentSlot.getName()
+            expectedEquipped == null ? inventoryBefore.getCount() : 1,
+            expectedEquipped == null ? equipmentSlot.getName() : expectedEquipped.fingerprint()
         );
         Receipt replay = replay(transactionId, fingerprint);
         if (replay != null) return replay;
         validate(transactionId, lease, expectedRevision, 1);
         if (inventoryBefore.isEmpty()) throw new CustodyException("equip_source_empty");
-        if (!equipmentBefore.isEmpty()) throw new CustodyException("equipment_slot_occupied");
+        if (expectedEquipped == null) {
+            if (!equipmentBefore.isEmpty()) throw new CustodyException("equipment_slot_occupied");
+        } else {
+            if (!equipmentBefore.is(expectedEquipped.item()) ||
+                    equipmentBefore.getDamageValue() != expectedEquipped.damage())
+                throw new CustodyException("equipment_item_changed");
+            if (inventoryBefore.getCount() != 1)
+                throw new CustodyException("equipment_replacement_requires_single_item");
+            if (EnchantmentHelper.has(equipmentBefore, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE))
+                throw new CustodyException("equipment_item_bound");
+        }
         if (!actor.canUseSlot(equipmentSlot)) throw new CustodyException("equipment_slot_denied");
 
         StateSnapshot before = snapshot(null);
         String beforeHash = stateHash(null);
         try {
             ItemStack equipped = inventoryBefore.copyWithCount(1);
-            ItemStack remainder = inventoryBefore.copyWithCount(inventoryBefore.getCount() - 1);
-            actor.canonicalInventory().setItem(companionSlot, remainder);
-            actor.setItemSlot(equipmentSlot, equipped);
+            ItemStack remainder = expectedEquipped == null
+                ? inventoryBefore.copyWithCount(inventoryBefore.getCount() - 1) : equipmentBefore;
+            actor.canonicalInventory().setItem(companionSlot, remainder.copy());
+            actor.setItemSlot(equipmentSlot, equipped.copy());
+            if (!ItemStack.matches(actor.getItemBySlot(equipmentSlot), equipped) ||
+                    !ItemStack.matches(actor.canonicalInventory().getItem(companionSlot), remainder))
+                throw new CustodyException("equipment_postcondition_failed");
             requireBackendCommit(backendCommit);
             return commit(
                 transactionId,
@@ -190,6 +248,17 @@ public final class CompanionInventoryCustody {
         } catch (RuntimeException failure) {
             restore(before, null);
             throw rollbackFailure(failure, beforeHash, stateHash(null));
+        }
+    }
+
+    record EquippedItem(Item item, int damage) {
+        EquippedItem {
+            Objects.requireNonNull(item);
+            if (damage < 0) throw new IllegalArgumentException("resident_equipment_expectation_invalid");
+        }
+
+        String fingerprint() {
+            return BuiltInRegistries.ITEM.getKey(item) + "#" + damage;
         }
     }
 
@@ -258,6 +327,22 @@ public final class CompanionInventoryCustody {
         List<ItemStack> drops,
         BooleanSupplier backendCommit
     ) {
+        return settleMining(transactionId, lease, expectedRevision, toolSlot, false,
+            expectedToolBefore, toolDamageDelta, drops, backendCommit);
+    }
+
+    Receipt settleMainHandMining(String transactionId,
+        CompanionPresenceRuntime.ActionLease lease, long expectedRevision,
+        ItemStack expectedToolBefore, int toolDamageDelta, List<ItemStack> drops,
+        BooleanSupplier backendCommit) {
+        return settleMining(transactionId, lease, expectedRevision, -1, true,
+            expectedToolBefore, toolDamageDelta, drops, backendCommit);
+    }
+
+    private Receipt settleMining(String transactionId,
+        CompanionPresenceRuntime.ActionLease lease, long expectedRevision,
+        int toolSlot, boolean mainHand, ItemStack expectedToolBefore, int toolDamageDelta,
+        List<ItemStack> drops, BooleanSupplier backendCommit) {
         Objects.requireNonNull(expectedToolBefore);
         Objects.requireNonNull(drops);
         if (toolSlot < -1 || toolSlot >= actor.canonicalInventory().getContainerSize()) {
@@ -267,13 +352,13 @@ public final class CompanionInventoryCustody {
             .map(CompanionInventoryCustody::stackIdentity)
             .sorted()
             .reduce("", (left, right) -> left + ';' + right);
-        String transactionFingerprint = "mining|" + expectedRevision + '|' + toolSlot
+        String transactionFingerprint = "mining|" + expectedRevision + '|' + (mainHand ? "mainhand" : toolSlot)
             + '|' + stackIdentity(expectedToolBefore) + '|' + toolDamageDelta + '|' + dropIdentity;
         Receipt replay = replay(transactionId, transactionFingerprint);
         if (replay != null) return replay;
         validate(transactionId, lease, expectedRevision, 1);
 
-        ItemStack currentTool = toolSlot < 0
+        ItemStack currentTool = mainHand ? actor.getMainHandItem().copy() : toolSlot < 0
             ? ItemStack.EMPTY
             : actor.canonicalInventory().getItem(toolSlot).copy();
         if (!ItemStack.matches(currentTool, expectedToolBefore)) {
@@ -286,13 +371,13 @@ public final class CompanionInventoryCustody {
         SimpleContainer settledInventory = new SimpleContainer(actor.canonicalInventory().getContainerSize());
         restoreContainer(settledInventory, copyContainer(actor.canonicalInventory()));
         boolean toolBroke = false;
-        if (toolSlot >= 0 && toolDamageDelta > 0) {
-            ItemStack settledTool = currentTool.copy();
+        ItemStack settledTool = currentTool.copy();
+        if ((mainHand || toolSlot >= 0) && toolDamageDelta > 0) {
             int damageAfter = settledTool.getDamageValue() + toolDamageDelta;
             toolBroke = damageAfter >= settledTool.getMaxDamage();
             if (toolBroke) settledTool = ItemStack.EMPTY;
             else settledTool.setDamageValue(damageAfter);
-            settledInventory.setItem(toolSlot, settledTool);
+            if (!mainHand) settledInventory.setItem(toolSlot, settledTool);
         }
         int dropCount = 0;
         for (ItemStack drop : drops) {
@@ -316,6 +401,7 @@ public final class CompanionInventoryCustody {
         String beforeHash = stateHash(null);
         try {
             restoreContainer(actor.canonicalInventory(), copyContainer(settledInventory));
+            if (mainHand) actor.setItemSlot(EquipmentSlot.MAINHAND, settledTool);
             requireBackendCommit(backendCommit);
             long beforeRevision = revision;
             revision++;
@@ -347,6 +433,134 @@ public final class CompanionInventoryCustody {
             restore(before, null);
             throw rollbackFailure(failure, beforeHash, stateHash(null));
         }
+    }
+
+    /** Swap within the visible companion's own kit for an admitted defense tick. */
+    void swapDefenseHand(int slot) {
+        var inventory = actor.canonicalInventory();
+        requireSlot(inventory, slot, "companion_slot_denied");
+        ItemStack next = inventory.getItem(slot).copy();
+        if (next.getCount() > 1) throw new CustodyException("defense_hand_stack_invalid");
+        var before = snapshot(null);
+        try {
+            inventory.setItem(slot, actor.getMainHandItem().copy());
+            actor.setItemSlot(EquipmentSlot.MAINHAND, next);
+            revision++;
+        } catch (RuntimeException failure) {
+            restore(before, null);
+            throw failure;
+        }
+    }
+
+    void consumeDefenseApple(int slot, ServerLevel level) {
+        var inventory = actor.canonicalInventory();
+        requireSlot(inventory, slot, "companion_slot_denied");
+        ItemStack stock = inventory.getItem(slot);
+        if (!stock.is(net.minecraft.world.item.Items.GOLDEN_APPLE))
+            throw new CustodyException("defense_food_missing");
+        ItemStack serving = stock.copyWithCount(1);
+        // Debit before applying the native consumable effects. A mod callback
+        // cannot grant a second dose by failing after it has applied an effect.
+        inventory.setItem(slot, stock.copyWithCount(stock.getCount() - 1));
+        revision++;
+        serving.finishUsingItem(level, actor);
+    }
+
+    /** Crafts one batch from exact canonical slots using the server's current
+     * recipe. A null table uses the Survival 2x2 grid. */
+    public Receipt craft(
+        String transactionId,
+        CompanionPresenceRuntime.ActionLease lease,
+        long expectedRevision,
+        ResourceLocation recipeId,
+        ResourceLocation expectedOutput,
+        List<Integer> slots,
+        BlockPos table,
+        BooleanSupplier backendCommit
+    ) {
+        Objects.requireNonNull(recipeId);
+        Objects.requireNonNull(expectedOutput);
+        var layout = List.copyOf(slots);
+        int width = table == null ? 2 : 3;
+        if (layout.size() != width * width)
+            throw new CustodyException("craft_grid_size_invalid");
+        if (!(actor.level() instanceof ServerLevel level) || !level.getServer().isSameThread())
+            throw new CustodyException("craft_server_thread_required");
+        String fingerprint = "craft|" + expectedRevision + '|' + recipeId
+            + '|' + expectedOutput + '|' + layout + '|' + table;
+        Receipt replay = replay(transactionId, fingerprint);
+        if (replay != null) return replay;
+        validate(transactionId, lease, expectedRevision, 1);
+        if (table != null) requireCraftingTable(level, table);
+        var recipeHolder = level.getServer().getRecipeManager()
+            .byKey(ResourceKey.create(Registries.RECIPE, recipeId)).orElse(null);
+        if (recipeHolder == null || !(recipeHolder.value() instanceof CraftingRecipe recipe))
+            throw new CustodyException("craft_recipe_unavailable");
+
+        StateSnapshot before = snapshot(null);
+        var staged = new SimpleContainer(before.inventory().size());
+        restoreContainer(staged, before.inventory());
+        List<ItemStack> ingredients = new ArrayList<>(layout.size());
+        for (int slot : layout) {
+            if (slot == -1) {
+                ingredients.add(ItemStack.EMPTY);
+                continue;
+            }
+            requireSlot(staged, slot, "craft_ingredient_slot_denied");
+            ItemStack available = staged.getItem(slot);
+            if (available.isEmpty())
+                throw new CustodyException("craft_ingredient_missing");
+            ingredients.add(available.copyWithCount(1));
+            staged.setItem(slot, available.copyWithCount(available.getCount() - 1));
+        }
+        CraftingInput input = CraftingInput.ofPositioned(width, width, ingredients).input();
+        if (input.isEmpty() || !recipe.matches(input, level))
+            throw new CustodyException("craft_ingredients_do_not_match");
+        ItemStack output = recipe.assemble(input, level.registryAccess());
+        if (output.isEmpty() || !output.isItemEnabled(level.enabledFeatures()) ||
+            !BuiltInRegistries.ITEM.getKey(output.getItem()).equals(expectedOutput))
+            throw new CustodyException("craft_output_mismatch");
+        for (ItemStack remainder : recipe.getRemainingItems(input)) {
+            if (!remainder.isEmpty() && !staged.addItem(remainder.copy()).isEmpty())
+                throw new CustodyException("companion_inventory_full");
+        }
+        if (!staged.addItem(output.copy()).isEmpty())
+            throw new CustodyException("companion_inventory_full");
+
+        String beforeHash = stateHash(null);
+        try {
+            restoreContainer(actor.canonicalInventory(), copyContainer(staged));
+            requireBackendCommit(backendCommit);
+            long beforeRevision = revision;
+            revision++;
+            var receipt = new Receipt(transactionId, "craft:" + recipeId, beforeRevision,
+                revision, -1, -1, stackIdentity(output.copyWithCount(1)),
+                -input.ingredientCount(), output.getCount(), beforeHash, stateHash(null),
+                false, true, true, false, false, false, false, false, false);
+            settled.put(transactionId, new SettledTransaction(fingerprint, receipt));
+            return receipt;
+        } catch (RuntimeException failure) {
+            restore(before, null);
+            throw rollbackFailure(failure, beforeHash, stateHash(null));
+        }
+    }
+
+    private void requireCraftingTable(ServerLevel level, BlockPos table) {
+        Vec3 eye = actor.getEyePosition();
+        Vec3 center = Vec3.atCenterOf(table);
+        BlockPos eyeBlock = BlockPos.containing(eye);
+        int minX = Math.min(eyeBlock.getX(), table.getX());
+        int minZ = Math.min(eyeBlock.getZ(), table.getZ());
+        int maxX = Math.max(eyeBlock.getX(), table.getX());
+        int maxZ = Math.max(eyeBlock.getZ(), table.getZ());
+        if (actor.position().distanceToSqr(center) > 4.5D * 4.5D ||
+            !level.hasChunksAt(minX, minZ, maxX, maxZ) ||
+            !level.getBlockState(table).is(Blocks.CRAFTING_TABLE))
+            throw new CustodyException("craft_table_unavailable");
+        var hit = level.clip(new ClipContext(eye, center,
+            ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, actor));
+        if (hit.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(table))
+            throw new CustodyException("craft_table_unavailable");
     }
 
     public PersistentState snapshotForRestart(DeathPolicy deathPolicy) {
@@ -847,14 +1061,24 @@ public final class CompanionInventoryCustody {
 
     public static final class CustodyException extends RuntimeException {
         private final String code;
+        private final String recipeRequirements;
 
         public CustodyException(String code) {
+            this(code, null);
+        }
+
+        CustodyException(String code, String recipeRequirements) {
             super(code);
             this.code = code;
+            this.recipeRequirements = recipeRequirements;
         }
 
         public String code() {
             return code;
+        }
+
+        String recipeRequirements() {
+            return recipeRequirements;
         }
     }
 }

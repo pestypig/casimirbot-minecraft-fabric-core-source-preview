@@ -1,5 +1,8 @@
 ## Consolidated .83 source checkpoint
 
+The [R482 chest-transfer source selection](SOURCE_ADDENDUM_R482_CHEST_TRANSFER.json) includes the operation, inventory custody code and selected GameTests. [Watch the recorded Minecraft workflow](https://youtu.be/C0kX91aOPHc).
+
+
 The [frozen selected-source inventory](SOURCE_FREEZE_DESKTOP_ALPHA83.json) pins 249 selected paths to canonical commit `7e5414c4b2eaac794f8cb0a46bfa53570631c68a`, with exact export hashes and any declared transformations or exceptions. Earlier candidate notes below are historical preparation evidence. Existing omitted-dependency and license notices remain in force. This source-only checkpoint does not establish signed-desktop, website, scientific or live-game acceptance.
 
 > Private working-copy proposal — not published. This checkout adds/updates
