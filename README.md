@@ -32,3 +32,7 @@ The MIT license applies to the selected first-party Java source in this reposito
 The separate Player Agent remains pilot source and is not included in the two-JAR Sensor/Companion download proposal. Opt-in model/broker integration fixtures are not evidence of an attended Minecraft or GPT Live session. Existing MIT and upstream notices still apply; no game assets, world data, binaries, build caches or private repository history are included. This proposal is unpublished and does not promise a standalone build.
 
 The current canonical Connector Core, Fabric Sensor and Player Agent module checks pass 490 unit tests, with 13 optional broker/model integration tests skipped. The earlier 59-pass isolated Companion GameTest run has unchanged source inputs and reverified evidence. These checks do not establish attended gameplay or GPT Live acceptance, and the source preview remains non-standalone.
+
+## R490 companion chest transfer
+
+First-party Fabric code for retaining and reattaching the same owned actor after Stop, with the regression GameTest. Minecraft, Fabric, Gson, and the complete desktop host are external dependencies. See the [source inventory](SOURCE_ADDENDUM_R490_RESPONSES_CHEST.json) for the canonical commit and file hashes. The preview is a source selection. The installed Windows test was run in the complete CasimirBot app.

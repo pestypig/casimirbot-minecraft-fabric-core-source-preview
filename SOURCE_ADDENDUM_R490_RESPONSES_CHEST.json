@@ -1,0 +1,18 @@
+{
+  "canonical_commit": "dea42c253d0b996d0766855790ea25a0cff62e3e",
+  "scope": "First-party Fabric code for retaining and reattaching the same owned actor after Stop, with the regression GameTest. Minecraft, Fabric, Gson, and the complete desktop host are external dependencies.",
+  "files": [
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentActorPreparationPump.java",
+      "sha256": "c1cf36972b55caa2a48f5cc4f7eacac80a0f28b4c3f35d3f2aa9077f3339efd1"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentPreparedActorRegistry.java",
+      "sha256": "1fc325c6e89f90d3f50c0901a0a546e2f6a49ae86e56627f1f3ec2a53c114930"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/gametest/java/com/casimirbot/helixcompanion/spike/CompanionResidentPreparedActorGameTests.java",
+      "sha256": "19dba1c4285264ff2aad483a83a0a67e1f81e145faf4f85d4cbcd23880e74070"
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -16,19 +17,26 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
-import java.util.logging.Logger;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.TimeUnit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Consumes the owner-staged resident ticket on the game server thread,
  * claims its reviewed scope locally, and publishes the inert actor's current
  * identity. A claim or status response never grants a movement lease. */
 final class CompanionResidentActorPreparationPump implements AutoCloseable {
-    private static final Logger LOG = Logger.getLogger(
+    private static final long MAX_CLAIM_WAIT_MS = 25_000;
+    private static final long STATUS_TRANSPORT_RETRY_MS = 15_000;
+    private static final int STATUS_CLOCK_PENDING = 425;
+    private static final long STATUS_FRESHNESS_MS = 2_000;
+    private static final Logger LOG = LoggerFactory.getLogger(
         HelixCompanionSpikeMod.MOD_ID);
     private static final Set<String> ROOT_FIELDS = Set.of("ok", "scope",
         "status_credential", "status_endpoint");
@@ -41,22 +49,34 @@ final class CompanionResidentActorPreparationPump implements AutoCloseable {
     private static final Set<String> POSITION_FIELDS = Set.of("x", "y", "z");
     private static final Set<String> CAPABILITIES = Set.of("follow",
         "navigate", "inventory", "receive_items", "return_items",
-        "native_place", "command_build");
+        "craft", "equip", "mine", "native_place", "command_build", "defend",
+        "organic_excursion", "chest_transfer");
     private final CompanionResidentPreparedActorRegistry actors;
+    private final CompanionResidentNativeInstallService nativeInstall;
     private final HttpClient client = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(2))
         .followRedirects(HttpClient.Redirect.NEVER).build();
     private MinecraftServer server;
     private URI statusEndpoint;
     private String statusCredential;
+    private boolean placementReceiptsSupported;
+    private boolean craftReceiptsSupported;
+    private boolean miningReceiptsSupported;
+    private boolean equipReceiptsSupported;
+    private boolean handoffReceiptsSupported;
     private boolean claimPending;
+    private UUID pendingRecoveryActorId;
     private boolean statusPending;
+    private boolean statusSuspended;
+    private Long statusTransportLostAt;
     private long ticks;
     private long generation;
 
     CompanionResidentActorPreparationPump(
-        CompanionResidentPreparedActorRegistry actors) {
+        CompanionResidentPreparedActorRegistry actors,
+        CompanionResidentNativeInstallService nativeInstall) {
         this.actors = actors;
+        this.nativeInstall = nativeInstall;
     }
 
     void tick(MinecraftServer current) {
@@ -68,7 +88,10 @@ final class CompanionResidentActorPreparationPump implements AutoCloseable {
             statusEndpoint = null;
             statusCredential = null;
             claimPending = false;
+            pendingRecoveryActorId = null;
             statusPending = false;
+            statusSuspended = false;
+            statusTransportLostAt = null;
             ticks = 0;
         }
         if (++ticks % 20 != 0) return;
@@ -79,17 +102,18 @@ final class CompanionResidentActorPreparationPump implements AutoCloseable {
             } else if (!statusPending) publishStatus(current);
             return;
         }
-        if (claimPending || actors.inspect() != null ||
-            HelixCompanionSpikeMod.preparedActors().inspect() != null) return;
+        if (claimPending || HelixCompanionSpikeMod.preparedActors().inspect() != null) return;
+        var retained = actors.inspect();
         CompanionResidentActorPreparationInbox.Ticket ticket;
         try { ticket = CompanionResidentActorPreparationInbox.consumeDefault(
             System.currentTimeMillis()); }
         catch (Exception rejected) {
-            LOG.warning("Resident actor preparation ticket rejected. " +
+            LOG.warn("Resident actor preparation ticket rejected. " +
                 "No actor or effect started.");
             return;
         }
         if (ticket == null) return;
+        LOG.info("Resident actor preparation ticket consumed.");
         CompanionActorPreparationPump.Source source;
         ServerPlayer owner;
         BlockPos spawn;
@@ -98,10 +122,21 @@ final class CompanionResidentActorPreparationPump implements AutoCloseable {
             if (current.getPlayerList().getPlayers().size() != 1)
                 throw new IllegalStateException("resident_actor_owner_ambiguous");
             owner = current.getPlayerList().getPlayers().get(0);
-            spawn = chooseSpawn((ServerLevel) owner.level(), owner, ticket);
         } catch (RuntimeException unavailable) {
-            LOG.warning("Resident actor claim has no unique current owner, " +
-                "admitted source, or safe nearby spawn. No effect started.");
+            LOG.warn("Resident actor preparation could not read the admitted " +
+                "source and sole connected owner.");
+            return;
+        }
+        UUID recoveryActorId = ticket.recoveryActorId() != null
+            ? ticket.recoveryActorId() : retained == null ? null : retained.actorId();
+        try {
+            ServerLevel level = (ServerLevel) owner.level();
+            spawn = recoveryActorId == null ? chooseSpawn(level, owner, ticket)
+                : actors.retainedPosition(level, owner, recoveryActorId);
+        } catch (IllegalStateException unavailable) {
+            LOG.warn(recoveryActorId == null
+                ? "Resident actor preparation found no safe nearby spawn."
+                : "The reviewed resident actor is unavailable in the loaded world. Recovery remains held.");
             return;
         }
         JsonObject nativeFacts = new JsonObject();
@@ -112,6 +147,8 @@ final class CompanionResidentActorPreparationPump implements AutoCloseable {
         nativeFacts.addProperty("dimension_id",
             owner.level().dimension().location().toString());
         nativeFacts.addProperty("owner_uuid", owner.getUUID().toString());
+        if (recoveryActorId != null)
+            nativeFacts.addProperty("retained_actor_uuid", recoveryActorId.toString());
         JsonObject spawnPoint = new JsonObject();
         spawnPoint.addProperty("x", spawn.getX());
         spawnPoint.addProperty("y", spawn.getY());
@@ -120,10 +157,17 @@ final class CompanionResidentActorPreparationPump implements AutoCloseable {
         JsonObject claim = new JsonObject();
         claim.addProperty("claim_code", ticket.claimCode());
         claim.add("native", nativeFacts);
+        long remainingMs = ticket.expiresAtMs() - System.currentTimeMillis();
+        if (remainingMs <= 0) {
+            LOG.warn("Resident actor ticket expired before the claim could be sent.");
+            return;
+        }
         claimPending = true;
+        pendingRecoveryActorId = recoveryActorId;
         long claimGeneration = generation;
+        long claimStartedNanos = System.nanoTime();
         HttpRequest request = HttpRequest.newBuilder(ticket.endpoint())
-            .timeout(Duration.ofSeconds(5))
+            .timeout(Duration.ofMillis(Math.min(remainingMs, MAX_CLAIM_WAIT_MS)))
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(
                 claim.toString(),
@@ -133,17 +177,29 @@ final class CompanionResidentActorPreparationPump implements AutoCloseable {
             .whenComplete((response, failure) -> current.execute(() -> {
                 if (server != current || generation != claimGeneration) return;
                 claimPending = false;
+                pendingRecoveryActorId = null;
                 if (failure != null || response == null ||
                     response.statusCode() != 200) {
-                    LOG.warning("Resident actor claim unavailable; " +
-                        "the one-use ticket will not be retried.");
+                    Throwable cause = failure instanceof CompletionException
+                        ? failure.getCause() : failure;
+                    String outcome = cause instanceof HttpTimeoutException
+                        ? "timeout" : response == null
+                            ? "transport_error" : "http_" + response.statusCode();
+                    LOG.warn("Resident actor claim failed after {} ms ({}).",
+                        TimeUnit.NANOSECONDS.toMillis(
+                            System.nanoTime() - claimStartedNanos), outcome);
                     return;
                 }
                 try {
-                    admitAndPrepare(current, ticket, spawn, response.body());
+                    admitAndPrepare(current, ticket, spawn, recoveryActorId, response.body());
+                    placementReceiptsSupported = response.placementReceiptsSupported();
+                    craftReceiptsSupported = response.craftReceiptsSupported();
+                    miningReceiptsSupported = response.miningReceiptsSupported();
+                    equipReceiptsSupported = response.equipReceiptsSupported();
+                    handoffReceiptsSupported = response.handoffReceiptsSupported();
                     publishStatus(current);
                 } catch (RuntimeException rejected) {
-                    LOG.warning("Resident actor failed a current source, " +
+                    LOG.warn("Resident actor failed a current source, " +
                         "owner, or spawn check. No native effect started.");
                 }
             }));
@@ -191,9 +247,9 @@ final class CompanionResidentActorPreparationPump implements AutoCloseable {
 
     private void admitAndPrepare(MinecraftServer current,
         CompanionResidentActorPreparationInbox.Ticket ticket,
-        BlockPos expectedSpawn, String body) {
+        BlockPos expectedSpawn, UUID expectedActorId, String body) {
         long now = System.currentTimeMillis();
-        if (now >= ticket.expiresAtMs() || actors.inspect() != null ||
+        if (now >= ticket.expiresAtMs() ||
             HelixCompanionSpikeMod.preparedActors().inspect() != null ||
             body == null || body.length() > 16_384)
             throw new IllegalStateException("resident_actor_claim_stale");
@@ -202,7 +258,19 @@ final class CompanionResidentActorPreparationPump implements AutoCloseable {
             !root.get("ok").getAsBoolean())
             throw new IllegalArgumentException("resident_actor_claim_invalid");
         JsonObject scope = root.getAsJsonObject("scope");
-        if (scope == null || !scope.keySet().equals(SCOPE_FIELDS))
+        if (scope == null)
+            throw new IllegalArgumentException("resident_actor_claim_invalid");
+        Set<String> scopeFields = new HashSet<>(scope.keySet());
+        scopeFields.remove("chest_transfer");
+        boolean subscriberSource = scopeFields.remove("source_room_ref");
+        boolean recovering = scopeFields.remove("recovery_actor_uuid");
+        boolean renewing = scopeFields.remove("prior_actor_review");
+        boolean rejoining = scopeFields.remove("reuse_stopped_actor");
+        if (!scopeFields.equals(SCOPE_FIELDS) ||
+            ((renewing || rejoining) && !recovering) ||
+            (rejoining && (renewing || !scope.get("reuse_stopped_actor").isJsonPrimitive() ||
+                !scope.getAsJsonPrimitive("reuse_stopped_actor").isBoolean() ||
+                !scope.get("reuse_stopped_actor").getAsBoolean())))
             throw new IllegalArgumentException("resident_actor_claim_invalid");
         String credential = text(root, "status_credential");
         if (!credential.matches(
@@ -221,14 +289,23 @@ final class CompanionResidentActorPreparationPump implements AutoCloseable {
             CompanionActorPreparationPump.Source.read(current);
         String worldId = text(scope, "world_id");
         String roomId = text(scope, "hosted_room_ref");
+        String sensorRoom = roomId;
+        if (subscriberSource) {
+            sensorRoom = text(scope, "source_room_ref");
+            if (!text(scope, "review_id").matches("subscriber_review:[a-f0-9]{64}") ||
+                !text(scope, "owner_player_ref").matches("minecraft_world_player:[a-f0-9]{64}") ||
+                !sensorRoom.equals(text(scope, "local_room_ref")) || sensorRoom.equals(roomId) ||
+                !readCapabilities(scope).equals(Set.of("navigate", "chest_transfer")))
+                throw new IllegalStateException("resident_subscriber_scope_invalid");
+        }
         String sourceId = text(scope, "source_id");
         if (!source.worldId().equals(worldId) ||
-            !source.roomId().equals(roomId) ||
+            !source.roomId().equals(sensorRoom) ||
             !source.sourceId().equals(sourceId))
             throw new IllegalStateException("resident_actor_source_changed");
         UUID ownerId = UUID.fromString(text(scope, "owner_uuid"));
         ServerPlayer owner = current.getPlayerList().getPlayer(ownerId);
-        if (owner == null || !CompanionObservedPlayerRef.matches(
+        if (owner == null || !CompanionObservedPlayerRef.matchesResident(
             text(scope, "owner_player_ref"), roomId, sourceId,
             worldId, ownerId))
             throw new IllegalStateException("resident_actor_owner_changed");
@@ -238,14 +315,8 @@ final class CompanionResidentActorPreparationPump implements AutoCloseable {
         JsonObject box = scope.getAsJsonObject("protected_box");
         if (box == null || !box.keySet().equals(Set.of("min", "max")))
             throw new IllegalArgumentException("resident_actor_box_invalid");
-        JsonArray array = scope.getAsJsonArray("capabilities");
-        if (array == null || array.isEmpty() || array.size() > 7)
-            throw new IllegalArgumentException("resident_actor_capabilities_invalid");
-        Set<String> capabilities = new HashSet<>();
-        array.forEach(item -> capabilities.add(item.getAsString()));
-        if (capabilities.size() != array.size() ||
-            !CAPABILITIES.containsAll(capabilities))
-            throw new IllegalArgumentException("resident_actor_capabilities_invalid");
+        Set<String> capabilities = readCapabilities(scope);
+        var chestPlan = CompanionResidentChestTransfer.readReviewedPlan(scope, capabilities);
         long expiry = Instant.parse(text(scope, "expires_at"))
             .toEpochMilli();
         var reviewed = new CompanionResidentPreparedActorRegistry.Reviewed(
@@ -256,20 +327,62 @@ final class CompanionResidentActorPreparationPump implements AutoCloseable {
             roomId, text(scope, "local_room_ref"), sourceId,
             text(scope, "owner_player_ref"), ownerId,
             position(scope, "spawn"), position(box, "min"),
-            position(box, "max"), capabilities, expiry);
-        actors.prepare(level, owner, reviewed);
+            position(box, "max"), capabilities, expiry, chestPlan);
+        if (recovering != (expectedActorId != null))
+            throw new IllegalStateException("resident_actor_recovery_changed");
+        if (recovering) {
+            UUID actorId = UUID.fromString(text(scope, "recovery_actor_uuid"));
+            if (!actorId.equals(expectedActorId))
+                throw new IllegalStateException("resident_actor_recovery_changed");
+            var prior = renewing ? readPriorReview(scope) : null;
+            actors.reattach(level, owner, reviewed, actorId, prior, rejoining);
+        } else {
+            actors.prepare(level, owner, reviewed);
+        }
         statusCredential = credential;
         statusEndpoint = endpoint;
+        statusTransportLostAt = null;
+        statusSuspended = true;
+        nativeInstall.setActorHeartbeatAvailable(current, false);
         LOG.info("Reviewed resident companion prepared inert; " +
             "owner F10 can dismiss it locally.");
+    }
+
+    private static Set<String> readCapabilities(JsonObject scope) {
+        JsonArray array = scope.getAsJsonArray("capabilities");
+        if (array == null || array.isEmpty() || array.size() > CAPABILITIES.size())
+            throw new IllegalArgumentException("resident_actor_capabilities_invalid");
+        Set<String> capabilities = new HashSet<>();
+        array.forEach(item -> capabilities.add(item.getAsString()));
+        if (capabilities.size() != array.size() ||
+            !CAPABILITIES.containsAll(capabilities) ||
+            (capabilities.contains("organic_excursion") &&
+                !capabilities.equals(Set.of("follow", "organic_excursion"))))
+            throw new IllegalArgumentException("resident_actor_capabilities_invalid");
+        return capabilities;
+    }
+
+    private static CompanionResidentPreparedActorRegistry.PriorReview readPriorReview(JsonObject scope) {
+        JsonObject prior = scope.getAsJsonObject("prior_actor_review");
+        if (prior == null || !prior.keySet().equals(Set.of("review_id", "capabilities", "expires_at")))
+            throw new IllegalArgumentException("resident_actor_prior_review_invalid");
+        return new CompanionResidentPreparedActorRegistry.PriorReview(text(prior, "review_id"),
+            readCapabilities(prior), Instant.parse(text(prior, "expires_at")).toEpochMilli());
     }
 
     private void publishStatus(MinecraftServer current) {
         var snapshot = actors.inspect();
         if (server != current || snapshot == null || statusPending ||
             statusCredential == null || statusEndpoint == null) return;
+        if (statusTransportLostAt != null && TimeUnit.NANOSECONDS.toMillis(
+            System.nanoTime() - statusTransportLostAt) >= STATUS_TRANSPORT_RETRY_MS) {
+            retireStatus(current, null);
+            return;
+        }
         JsonObject body = statusBody(snapshot, true,
-            actors.ownerForInstall(snapshot), actors.actorForInstall(snapshot));
+            actors.ownerForInstall(snapshot), actors.actorForInstall(snapshot),
+            placementReceiptsSupported, craftReceiptsSupported, miningReceiptsSupported,
+            equipReceiptsSupported, handoffReceiptsSupported);
         HttpRequest request = HttpRequest.newBuilder(statusEndpoint)
             .timeout(Duration.ofSeconds(3))
             .header("Content-Type", "application/json")
@@ -278,21 +391,60 @@ final class CompanionResidentActorPreparationPump implements AutoCloseable {
                 StandardCharsets.UTF_8)).build();
         statusPending = true;
         long reportGeneration = generation;
+        long sentAt = System.nanoTime();
         client.sendAsync(request, HttpResponse.BodyHandlers.discarding())
             .whenComplete((response, failure) -> current.execute(() -> {
                 if (server != current || generation != reportGeneration) return;
                 statusPending = false;
+                long now = System.nanoTime();
+                long outageMs = statusTransportLostAt == null ? 0 :
+                    TimeUnit.NANOSECONDS.toMillis(now - statusTransportLostAt);
+                Integer httpStatus = response == null ? null : response.statusCode();
                 if (failure == null && response != null &&
-                    response.statusCode() == 200) return;
-                HelixCompanionSpikeMod.residentSessions().clear(current);
-                actors.clear(current);
-                statusCredential = null;
-                statusEndpoint = null;
-                LOG.warning("Resident actor status lost; native session held.");
+                    response.statusCode() == 200 && outageMs < STATUS_TRANSPORT_RETRY_MS) {
+                    statusTransportLostAt = null;
+                    // The server can acknowledge a stale report without
+                    // admitting it. Wait for a timely authenticated sample.
+                    if (statusSuspended &&
+                        System.nanoTime() - sentAt < TimeUnit.MILLISECONDS.toNanos(STATUS_FRESHNESS_MS)) {
+                        statusSuspended = false;
+                        nativeInstall.setActorHeartbeatAvailable(current, true);
+                    }
+                    return;
+                }
+                if (statusTransportLostAt == null) statusTransportLostAt = now;
+                if (canRetryStatus(httpStatus, failure, outageMs)) {
+                    if (!statusSuspended) {
+                        statusSuspended = true;
+                        nativeInstall.setActorHeartbeatAvailable(current, false);
+                        LOG.warn("Resident actor heartbeat interrupted; effects held while retrying.");
+                    }
+                    return;
+                }
+                retireStatus(current, httpStatus);
             }));
     }
 
-    boolean dismissForOwner(ServerPlayer owner) {
+    private void retireStatus(MinecraftServer current, Integer httpStatus) {
+        // Keep the actor and its kit for reviewed reattachment.
+        nativeInstall.setActorHeartbeatAvailable(current, false);
+        HelixCompanionSpikeMod.residentSessions().clear(current);
+        statusCredential = null;
+        statusEndpoint = null;
+        LOG.warn("Resident actor status lost (HTTP status {}); native session held.",
+            httpStatus == null ? "unavailable" : httpStatus);
+    }
+
+    static boolean canRetryStatus(Integer httpStatus, Throwable failure,
+        long outageMs) {
+        Throwable cause = failure instanceof CompletionException
+            ? failure.getCause() : failure;
+        return outageMs >= 0 && outageMs < STATUS_TRANSPORT_RETRY_MS &&
+            (Integer.valueOf(STATUS_CLOCK_PENDING).equals(httpStatus) ||
+                (httpStatus == null && cause instanceof IOException));
+    }
+
+    boolean dismissForOwner(ServerPlayer owner, UUID stoppedActorId) {
         var snapshot = actors.inspect();
         if (snapshot == null) {
             // During the claim there is no actor UUID to compare yet. In the
@@ -304,10 +456,18 @@ final class CompanionResidentActorPreparationPump implements AutoCloseable {
                 return false;
             generation++;
             claimPending = false;
+            UUID recoveryActorId = pendingRecoveryActorId;
+            pendingRecoveryActorId = null;
+            if (recoveryActorId != null && !recoveryActorId.equals(stoppedActorId)) {
+                try { actors.dismissRetained((ServerLevel) owner.level(), owner, recoveryActorId); }
+                catch (IllegalStateException unavailable) {
+                    // The owner stop still cancels the pending claim.
+                }
+            }
             return true;
         }
         if (!snapshot.ownerId().equals(owner.getUUID()) ||
-            !actors.clearForOwner(owner)) return false;
+            !actors.clearForOwner(owner, stoppedActorId)) return false;
         generation++;
         statusPending = false;
         if (statusCredential != null && statusEndpoint != null) {
@@ -316,7 +476,7 @@ final class CompanionResidentActorPreparationPump implements AutoCloseable {
                 .header("Content-Type", "application/json")
                 .header("Authorization", "Bearer " + statusCredential)
                 .POST(HttpRequest.BodyPublishers.ofString(
-                    statusBody(snapshot, false, owner, null).toString(),
+                    statusBody(snapshot, false, owner, null, false, false, false, false, false).toString(),
                     StandardCharsets.UTF_8)).build();
             client.sendAsync(request, HttpResponse.BodyHandlers.discarding());
         }
@@ -327,7 +487,9 @@ final class CompanionResidentActorPreparationPump implements AutoCloseable {
 
     static JsonObject statusBody(
         CompanionResidentPreparedActorRegistry.Snapshot snapshot,
-        boolean active, ServerPlayer owner, SpikeCompanionEntity actor) {
+        boolean active, ServerPlayer owner, SpikeCompanionEntity actor,
+        boolean placementReceiptsSupported, boolean craftReceiptsSupported, boolean miningReceiptsSupported,
+        boolean equipReceiptsSupported, boolean handoffReceiptsSupported) {
         boolean ownerSafe = active && owner != null && owner.isAlive() &&
             snapshot.ownerId().equals(owner.getUUID()) &&
             !owner.isSpectator() && owner.level() instanceof ServerLevel level &&
@@ -369,6 +531,26 @@ final class CompanionResidentActorPreparationPump implements AutoCloseable {
             JsonObject measured = new JsonObject();
             counts.forEach(measured::addProperty);
             body.add("actor_inventory", measured);
+            if (placementReceiptsSupported) {
+                var placement = actor.measureResidentPlacement(snapshot.sessionId());
+                if (placement != null) body.add("placement_receipt", placement);
+            }
+            if (craftReceiptsSupported) {
+                var craft = actor.measureResidentCraft(snapshot.sessionId());
+                if (craft != null) body.add("craft_receipt", craft);
+            }
+            if (miningReceiptsSupported) {
+                var mining = actor.measureResidentMining(snapshot.sessionId());
+                if (mining != null) body.add("mining_receipt", mining);
+            }
+            if (equipReceiptsSupported) {
+                var equip = actor.measureResidentEquip(snapshot.sessionId());
+                if (equip != null) body.add("equip_receipt", equip);
+            }
+            if (handoffReceiptsSupported && ownerSafe) {
+                var handoff = actor.measureResidentHandoff(snapshot.sessionId(), owner);
+                if (handoff != null) body.add("handoff_receipt", handoff);
+            }
         } else body.add("actor_inventory", com.google.gson.JsonNull.INSTANCE);
         body.addProperty("observed_at_ms", System.currentTimeMillis());
         return body;
@@ -381,6 +563,7 @@ final class CompanionResidentActorPreparationPump implements AutoCloseable {
         statusCredential = null;
         statusEndpoint = null;
         claimPending = false;
+        pendingRecoveryActorId = null;
         statusPending = false;
     }
 
@@ -407,15 +590,33 @@ final class CompanionResidentActorPreparationPump implements AutoCloseable {
             byte[] bytes = stream.readNBytes(16_385);
             if (bytes.length > 16_384)
                 throw new IllegalStateException("resident_actor_reply_too_large");
+            boolean placementReceiptsSupported = response.headers()
+                .firstValue("X-Helix-Resident-Status")
+                .filter("placement-receipt-v1"::equals).isPresent();
+            boolean craftReceiptsSupported = response.headers()
+                .firstValue("X-Helix-Resident-Craft-Receipt")
+                .filter("v1"::equals).isPresent();
+            boolean miningReceiptsSupported = response.headers()
+                .firstValue("X-Helix-Resident-Mining-Receipt")
+                .filter("v1"::equals).isPresent();
+            boolean equipReceiptsSupported = response.headers()
+                .firstValue("X-Helix-Resident-Equip-Receipt")
+                .filter("v1"::equals).isPresent();
+            boolean handoffReceiptsSupported = response.headers()
+                .firstValue("X-Helix-Resident-Handoff-Receipt")
+                .filter("v1"::equals).isPresent();
             return new Reply(response.statusCode(),
-                new String(bytes, StandardCharsets.UTF_8));
+                new String(bytes, StandardCharsets.UTF_8), placementReceiptsSupported, craftReceiptsSupported,
+                miningReceiptsSupported, equipReceiptsSupported, handoffReceiptsSupported);
         } catch (IOException unavailable) {
             throw new IllegalStateException("resident_actor_reply_unavailable",
                 unavailable);
         }
     }
 
-    private record Reply(int statusCode, String body) {}
+    private record Reply(int statusCode, String body, boolean placementReceiptsSupported,
+        boolean craftReceiptsSupported, boolean miningReceiptsSupported, boolean equipReceiptsSupported,
+        boolean handoffReceiptsSupported) {}
 
     @Override public void close() { client.shutdownNow(); }
 }
