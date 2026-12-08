@@ -1,3 +1,7 @@
+### R537 subscriber sort
+
+Selected Fabric chest survey, sorting policy and inventory transfer code. Other files retain their recorded revisions. Minecraft and the desktop host are external dependencies. [Source inventory](SOURCE_ADDENDUM_R537_SUBSCRIBER_SORT.json)
+
 ## Consolidated .83 source checkpoint
 
 The [R482 chest-transfer source selection](SOURCE_ADDENDUM_R482_CHEST_TRANSFER.json) includes the operation, inventory custody code and selected GameTests. [Watch the recorded Minecraft workflow](https://youtu.be/C0kX91aOPHc).

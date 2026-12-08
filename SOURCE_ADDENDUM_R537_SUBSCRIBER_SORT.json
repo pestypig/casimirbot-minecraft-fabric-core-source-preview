@@ -1,0 +1,14 @@
+{
+  "canonical_commit": "ebce90f04c77ccd430fa78b814f1897884555486",
+  "scope": "Selected Fabric chest survey, sorting policy and inventory transfer code. Other files retain their recorded revisions. Minecraft and the desktop host are external dependencies.",
+  "files": [
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentStorageSortPolicy.java",
+      "sha256": "38ff9179521733753134886ccd83dbaa0aaf30c56ba90c57f2ff66e5f605c333"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentChestTransfer.java",
+      "sha256": "0865d9777bc171716776596fab6328a45ea6abc3813c9c0923ab2313c4b19e22"
+    }
+  ]
+}
