@@ -1,0 +1,14 @@
+{
+  "canonical_commit": "5ed5386c7df2afde78fed6774aa6d07bdb6b5094",
+  "scope": "Spike chest transfers and exact batch selection",
+  "files": [
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentChestTransfer.java",
+      "sha256": "e87dcc293a3e5a0f369a409005183dc58f498e8feece4a973e952514c2ae23e2"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentStorageSortPolicy.java",
+      "sha256": "ce1150806ce656990862c9716e1c77ff3785f918a0dc7407db503712d13dead9"
+    }
+  ]
+}

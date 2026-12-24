@@ -153,7 +153,8 @@ public final class CompanionResidentChestTransfer {
         boolean guard = value != null && fields.remove("guard_post");
         if (guard && !capabilities.contains("defend"))
             throw new IllegalArgumentException("resident_guard_post_outside_scope");
-        if (!exact && scope.has("review_id") && text(scope, "review_id").startsWith("subscriber_review:"))
+        if (!exact && (scope.has("source_room_ref") ||
+            scope.has("review_id") && text(scope, "review_id").startsWith("subscriber_review:")))
             throw new IllegalArgumentException("subscriber_reviewed_slots_required");
         if (!capabilities.contains("navigate") || value == null ||
             !fields.equals(Set.of("dimension_id", "source", "destination",
@@ -226,6 +227,11 @@ public final class CompanionResidentChestTransfer {
      * them and must offer this same plan for both legs. No inventory is changed. */
     static Plan prepareBatch(ServerLevel level, Target sourceTarget, Target destinationTarget,
         Item item, int limit) {
+        return prepareBatch(level, sourceTarget, destinationTarget, item, limit, false);
+    }
+
+    static Plan prepareBatch(ServerLevel level, Target sourceTarget, Target destinationTarget,
+        Item item, int limit, boolean requireFullBatch) {
         if (!level.getServer().isSameThread() || item == Items.AIR || limit < 1 || limit > 64)
             throw new IllegalArgumentException("resident_chest_batch_invalid");
         if (sourceTarget.includes(destinationTarget.anchor()) ||
@@ -241,6 +247,7 @@ public final class CompanionResidentChestTransfer {
                 hasCustomizedItem = true;
                 continue;
             }
+            if (requireFullBatch && stack.getCount() < limit) continue;
             sourceSlot = slot;
             break;
         }
@@ -491,17 +498,21 @@ public final class CompanionResidentChestTransfer {
     }
 
     private void requireReach(Target target, BlockPos alternative) {
+        requireReach(level, actor, target, alternative);
+    }
+
+    static void requireReach(ServerLevel level, SpikeCompanionEntity actor, Target target, BlockPos alternative) {
         boolean atNormalApproach = actor.distanceToSqr(Vec3.atBottomCenterOf(target.approach())) <= 1.5 * 1.5;
         boolean atReviewedAlternative = alternative != null && alternative.distSqr(target.anchor()) <= 16 &&
             actor.distanceToSqr(Vec3.atBottomCenterOf(alternative)) <= 1.5 * 1.5;
         Vec3 eye = actor.getEyePosition();
         if ((!atNormalApproach && !atReviewedAlternative) ||
-            (!hasChestSightline(target, eye, target.anchor()) &&
-                (target.partner() == null || !hasChestSightline(target, eye, target.partner()))))
+            (!hasChestSightline(level, actor, target, eye, target.anchor()) &&
+                (target.partner() == null || !hasChestSightline(level, actor, target, eye, target.partner()))))
             throw new IllegalStateException("resident_chest_out_of_reach");
     }
 
-    private boolean hasChestSightline(Target target, Vec3 eye, BlockPos half) {
+    private static boolean hasChestSightline(ServerLevel level, SpikeCompanionEntity actor, Target target, Vec3 eye, BlockPos half) {
         Vec3 point = Vec3.atCenterOf(half);
         if (eye.distanceToSqr(point) > 4.5 * 4.5) return false;
         var hit = level.clip(new ClipContext(eye, point, ClipContext.Block.COLLIDER,
