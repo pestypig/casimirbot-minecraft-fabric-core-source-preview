@@ -14,6 +14,8 @@ import org.lwjgl.glfw.GLFW;
 public final class CompanionOwnerStopClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        SpikeChestObservationClient.register();
+        SpikeChatReviewScreen.register();
         // Prepared actors are visible before any native effect grant. Register
         // their renderer at client startup so the first inert spawn cannot
         // crash EntityRenderDispatcher with a null renderer.
@@ -39,7 +41,11 @@ public final class CompanionOwnerStopClient implements ClientModInitializer {
             "key.helix_fabric_companion_spike.offer_kit",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F9,
             "key.categories.misc"));
+        CompanionWorldOpenClient worldOpen = new CompanionWorldOpenClient();
+        SpikeSoloControls.register(stop);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            worldOpen.tick(client);
+            SpikeChatReviewScreen.showIfReady(client,stop);
             while (offerKit.consumeClick()) {
                 if (client.player != null &&
                     ClientPlayNetworking.canSend(CompanionOwnerKitOfferPayload.TYPE))
@@ -47,6 +53,7 @@ public final class CompanionOwnerStopClient implements ClientModInitializer {
                         System.nanoTime()));
             }
             while (stop.consumeClick()) {
+                SpikeSoloControls.release();
                 if (client.player != null &&
                     ClientPlayNetworking.canSend(CompanionOwnerStopPayload.TYPE)) {
                     long requestId = timing.begin(System.nanoTime());

@@ -1,22 +1,43 @@
 package com.casimirbot.helixcompanion.spike;
 
+import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.chat.Component;
+import net.minecraft.commands.Commands;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 
 public final class HelixCompanionSpikeMod implements ModInitializer {
+    private static int chatCommand(ServerPlayer player,String text,boolean ask){
+        if (SpikeGameChat.command(player,ask?"ask "+text:text)) return 1;
+        return storageCommand(player,text);
+    }
+    private static int storageCommand(ServerPlayer player, String text) {
+        if (RESIDENT_INSTALL.submitStoragePlay(player, text)) return 1;
+        player.sendSystemMessage(Component.literal("Spike · Open a private CasimirBot Agent chat and choose Link /spike for this world. No reviewed play session is available."));
+        return 0;
+    }
+
     public static final String MOD_ID = "helix_fabric_companion_spike";
+    public static final net.minecraft.server.level.TicketType PRESENCE_TICKET =
+        net.minecraft.core.Registry.register(BuiltInRegistries.TICKET_TYPE,
+            ResourceLocation.fromNamespaceAndPath(MOD_ID, "companion_presence"),
+            new net.minecraft.server.level.TicketType(0, false,
+                net.minecraft.server.level.TicketType.TicketUse.LOADING_AND_SIMULATION));
     public static final EntityType<SpikeCompanionEntity> SPIKE_COMPANION = registerCompanion();
     private static final CompanionNativeSessionRegistry NATIVE_SESSIONS =
         new CompanionNativeSessionRegistry();
@@ -25,12 +46,12 @@ public final class HelixCompanionSpikeMod implements ModInitializer {
     private static final CompanionResidentPreparedActorRegistry
         RESIDENT_PREPARED_ACTORS =
             new CompanionResidentPreparedActorRegistry();
-    private static final CompanionResidentActorPreparationPump
-        RESIDENT_ACTOR_PREPARATION =
-            new CompanionResidentActorPreparationPump(RESIDENT_PREPARED_ACTORS);
     private static final CompanionResidentNativeInstallService
         RESIDENT_INSTALL = new CompanionResidentNativeInstallService(
             RESIDENT_PREPARED_ACTORS, RESIDENT_SESSIONS);
+    private static final CompanionResidentActorPreparationPump
+        RESIDENT_ACTOR_PREPARATION = new CompanionResidentActorPreparationPump(
+            RESIDENT_PREPARED_ACTORS, RESIDENT_INSTALL);
     private static final CompanionPreparedActorRegistry PREPARED_ACTORS =
         new CompanionPreparedActorRegistry();
     private static final CompanionActorPreparationPump ACTOR_PREPARATION =
@@ -55,6 +76,15 @@ public final class HelixCompanionSpikeMod implements ModInitializer {
             worldId, commandText);
     }
 
+    static SpikeCompanionEntity crimsonDefenseTarget(Mob hunter) {
+        return crimsonDefenseTarget(hunter, false);
+    }
+
+    static SpikeCompanionEntity crimsonDefenseTarget(Mob hunter, boolean tracking) {
+        return hunter.level() instanceof ServerLevel level
+            ? RESIDENT_SESSIONS.crimsonDefenseTarget(level.getServer(), hunter, tracking) : null;
+    }
+
     static CompanionResidentPreparedActorRegistry residentPreparedActors() {
         return RESIDENT_PREPARED_ACTORS;
     }
@@ -76,10 +106,68 @@ public final class HelixCompanionSpikeMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        SpikeParty.register();
+        SpikeInvitation.register();
         FabricDefaultAttributeRegistry.register(
             SPIKE_COMPANION,
             SpikeCompanionEntity.createCompanionAttributes()
         );
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+            dispatcher.register(Commands.literal("spike-chest-route-preview")
+                .requires(source -> source.getEntity() instanceof ServerPlayer owner &&
+                    source.getServer().isSingleplayerOwner(owner.getGameProfile()))
+                .executes(context -> {
+                    var source = context.getSource();
+                    var owner = source.getPlayerOrException();
+                    try {
+                        String preview = RESIDENT_SESSIONS.previewChestApproachForOwner(owner);
+                        source.sendSuccess(() -> Component.literal(preview), false);
+                        return 1;
+                    } catch (IllegalStateException unavailable) {
+                        source.sendFailure(Component.literal("Route preview requires a current held Spike chest review."));
+                        return 0;
+                    }
+                })));
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+            dispatcher.register(Commands.literal("spike-collect")
+                .requires(source -> source.getEntity() instanceof ServerPlayer owner &&
+                    source.getServer().isSingleplayerOwner(owner.getGameProfile()))
+                .executes(context -> SpikeGameChat.collect(context.getSource().getPlayerOrException()))));
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+            dispatcher.register(Commands.literal("spike")
+                .requires(source -> source.getEntity() instanceof ServerPlayer owner &&
+                    source.getServer().isSingleplayerOwner(owner.getGameProfile()))
+                .executes(context -> chatCommand(context.getSource().getPlayerOrException(), "status",false))
+                .then(Commands.literal("invite").executes(context ->
+                    SpikeGameChat.invite(context.getSource().getPlayerOrException())))
+                .then(Commands.literal("ask").then(Commands.argument("message", StringArgumentType.greedyString())
+                    .executes(context -> chatCommand(context.getSource().getPlayerOrException(),
+                        StringArgumentType.getString(context, "message"),true))))
+                .then(Commands.literal("storage").then(Commands.argument("message", StringArgumentType.greedyString())
+                    .executes(context -> storageCommand(context.getSource().getPlayerOrException(),
+                        StringArgumentType.getString(context, "message")))))
+                .then(Commands.literal("discover").then(Commands.argument("goal", StringArgumentType.greedyString())
+                    .executes(context -> SpikeStorageDiscovery.capture(context.getSource().getPlayerOrException(),
+                        StringArgumentType.getString(context, "goal")))))
+                .then(Commands.literal("repair")
+                    .then(Commands.literal("gap").executes(context ->
+                        SpikeRepairSurvey.markGap(context.getSource().getPlayerOrException())))
+                    .then(Commands.literal("doorway").executes(context ->
+                        SpikeRepairSurvey.reviewDoor(context.getSource().getPlayerOrException()))))
+                .then(Commands.literal("plan").then(Commands.argument("goal", StringArgumentType.greedyString())
+                    .executes(context -> SpikeWorldPlan.capture(context.getSource().getPlayerOrException(),
+                        StringArgumentType.getString(context, "goal")))))
+                .then(Commands.argument("request", StringArgumentType.greedyString())
+                    .executes(context -> chatCommand(context.getSource().getPlayerOrException(),
+                        StringArgumentType.getString(context, "request"),false)))));
+        ServerTickEvents.END_SERVER_TICK.register(SpikeStorageDiscovery::pollDesktopRequest);
+        ServerTickEvents.END_SERVER_TICK.register(SpikePassageLive::tick);
+        ServerTickEvents.START_SERVER_TICK.register(SpikeParty::tick);
+        ServerTickEvents.END_SERVER_TICK.register(SpikeFieldLive::tick);
+        ServerTickEvents.END_SERVER_TICK.register(SpikeGameChat::tick);
+        ServerLifecycleEvents.SERVER_STOPPING.register(SpikeParty::reset);
+        ServerLifecycleEvents.SERVER_STOPPING.register(SpikeFieldLive::clear);
+        ServerLifecycleEvents.SERVER_STOPPING.register(SpikePassageLive::clear);
         ServerTickEvents.END_SERVER_TICK.register(NATIVE_SESSIONS::tick);
         ServerTickEvents.END_SERVER_TICK.register(RESIDENT_SESSIONS::tick);
         ServerTickEvents.END_SERVER_TICK.register(RESIDENT_PREPARED_ACTORS::tick);
@@ -106,16 +194,21 @@ public final class HelixCompanionSpikeMod implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(
             CompanionOwnerStopPayload.TYPE, (payload, context) -> {
                 boolean stopped = NATIVE_SESSIONS.directStopForOwner(context.player());
-                boolean residentStopped = RESIDENT_SESSIONS.directStopForOwner(
+                stopped |= SpikePassageLive.stop(context.player());
+                stopped |= SpikeFieldLive.stop(context.player());
+                stopped |= SpikeGameChat.stop(context.player());
+                stopped |= SpikeParty.withdraw(context.player());
+                var residentStoppedActor = RESIDENT_SESSIONS.stopActorForOwner(
                     context.player());
+                boolean residentStopped = residentStoppedActor != null;
                 if (residentStopped) RESIDENT_INSTALL.cancel();
-                // The prepared-actor status is a separate source of grant
-                // evidence. Dismiss it even when a native session was stopped,
-                // so F10 also retracts that active status immediately.
+                // Retract prepared-actor status on the same tick. An installed
+                // actor remains in the world with its resident review revoked.
                 boolean dismissed = ACTOR_PREPARATION.dismissForOwner(
                     context.player());
                 boolean residentDismissed = RESIDENT_ACTOR_PREPARATION
-                    .dismissForOwner(context.player());
+                    .dismissForOwner(context.player(), residentStoppedActor);
+                SpikeStorageDiscovery.stopForOwner(context.player());
                 if (residentDismissed) RESIDENT_INSTALL.cancel();
                 if (ServerPlayNetworking.canSend(context.player(),
                     CompanionOwnerStopAckPayload.TYPE))

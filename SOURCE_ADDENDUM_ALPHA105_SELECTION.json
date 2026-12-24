@@ -1,0 +1,38 @@
+{
+  "canonical_commit": "af2d3b3ecfd0f5b79875bb7618bde585885d0c2a",
+  "scope": "Spike movement, presence, owner controls and game tests",
+  "files": [
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/gametest/java/com/casimirbot/helixcompanion/spike/CompanionResidentPreparedActorGameTests.java",
+      "sha256": "2a46438b09978afda96db7837e1b703bff1945376a5fea8ea36b11443bc4f7c8"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionActorPreparationPump.java",
+      "sha256": "dcfc9c5f78544ae9cfa0842197c53092fcfa484dc7fd6c22e1d197a325f532cc"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionFollowController.java",
+      "sha256": "020218e38ba3c30706a8cb85cb621cd8452a38b9fab72d3c8a37fd42093d4351"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionNativeSessionRegistry.java",
+      "sha256": "861a9cf4e359418cb4f0761f10698ae9c428f7c44597d87faedb91ad5002cfba"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionOwnerStopClient.java",
+      "sha256": "df0e53be003903271cedae918b7b17bba113944b05b8bb49dcd1c4aba6a2587d"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionPresenceRuntime.java",
+      "sha256": "0ad624431efce908db3bd4192c49445533db839d6d84149c6884b009d4b9c841"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/HelixCompanionSpikeMod.java",
+      "sha256": "052d164899441d9899eabc54de16290eabeca28ef3105a7a17e852bb34f30bca"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/SpikeCompanionEntity.java",
+      "sha256": "870a387e75fa45f6a5d7345207f8ed4ef91340183c32f85c395e10359503968f"
+    }
+  ]
+}

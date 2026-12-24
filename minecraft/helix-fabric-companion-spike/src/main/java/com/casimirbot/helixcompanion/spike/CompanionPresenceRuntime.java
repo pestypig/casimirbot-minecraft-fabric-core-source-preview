@@ -1,11 +1,17 @@
 package com.casimirbot.helixcompanion.spike;
 
 import java.util.LinkedHashSet;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.pathfinder.Path;
 
 /**
  * Private C0/A0 fixture for one visible companion incarnation. It owns no
@@ -19,6 +25,9 @@ public final class CompanionPresenceRuntime {
     private final String connectorEpoch;
     private final long presenceExpiresAtTick;
     private final Set<ChunkPos> forcedChunks = new LinkedHashSet<>();
+    // Vanilla merges tickets by type and level. Remove ours only after the last
+    // incarnation releases this chunk. Operator and GameTest tickets are separate.
+    private static final Map<ServerLevel, Map<ChunkPos, Integer>> chunkClaims = new WeakHashMap<>();
     private final Set<String> pendingTasks = new LinkedHashSet<>();
     private String actorLeaseId;
     private String effectLeaseId;
@@ -66,6 +75,30 @@ public final class CompanionPresenceRuntime {
         return started;
     }
 
+    /** The build worker needs the named stance cell. A partial path may
+     * move the actor closer, but it cannot justify a waypoint receipt. */
+    boolean startExactNavigation(BlockPos target, double speed) {
+        ensureActive();
+        return startCheckedNavigation(actor.getNavigation().createPath(target, 0), speed);
+    }
+
+    boolean startCheckedNavigation(Path path, double speed) {
+        ensureActive();
+        if (path == null || !path.canReach()) {
+            stopNavigation();
+            return false;
+        }
+        controlsAsserted = actor.getNavigation().moveTo(path, speed);
+        return controlsAsserted;
+    }
+
+    boolean startCheckedNavigation(Path path, double speed, Predicate<Path> routeAllowed) {
+        boolean started = startCheckedNavigation(path, speed);
+        if (started) actor.requireCheckedTurns(routeAllowed);
+        return started;
+    }
+
+
     public void stopNavigation() {
         ensureActive();
         actor.getNavigation().stop();
@@ -75,7 +108,9 @@ public final class CompanionPresenceRuntime {
     public void claimChunk(ChunkPos chunkPos) {
         ensureActive();
         if (forcedChunks.add(chunkPos)) {
-            level.setChunkForced(chunkPos.x, chunkPos.z, true);
+            var counts = chunkClaims.computeIfAbsent(level, ignored -> new HashMap<>());
+            if (counts.merge(chunkPos, 1, Integer::sum) == 1)
+                level.getChunkSource().addTicketWithRadius(HelixCompanionSpikeMod.PRESENCE_TICKET, chunkPos, 2);
         }
     }
 
@@ -141,7 +176,9 @@ public final class CompanionPresenceRuntime {
         boolean navigationWasInProgress = actor.getNavigation().isInProgress();
         actor.getNavigation().stop();
         for (ChunkPos chunkPos : forcedChunks) {
-            level.setChunkForced(chunkPos.x, chunkPos.z, false);
+            var counts = chunkClaims.get(level);
+            if (counts.compute(chunkPos, (pos, count) -> count == 1 ? null : count - 1) == null)
+                level.getChunkSource().removeTicketWithRadius(HelixCompanionSpikeMod.PRESENCE_TICKET, chunkPos, 2);
         }
         forcedChunks.clear();
         pendingTasks.clear();
@@ -152,7 +189,7 @@ public final class CompanionPresenceRuntime {
         actorLeaseId = null;
         effectLeaseId = null;
         observationRevision++;
-        if (discardActor && !actor.hasCanonicalItems()) {
+        if (discardActor && !actor.retainedPassageBody() && !actor.hasCanonicalItems()) {
             actor.discard();
         }
         cleaned = true;
@@ -186,7 +223,7 @@ public final class CompanionPresenceRuntime {
     }
 
     public boolean active() {
-        return active;
+        return active && !actor.isRemoved();
     }
 
     public boolean controlsAsserted() {
@@ -268,7 +305,7 @@ public final class CompanionPresenceRuntime {
 
     private void ensureActive() {
         ensureNotCleaned();
-        if (!active || actorLeaseId == null || effectLeaseId == null || actor.isRemoved()) {
+        if (!active() || actorLeaseId == null || effectLeaseId == null) {
             throw new PresenceException("companion_not_active");
         }
     }

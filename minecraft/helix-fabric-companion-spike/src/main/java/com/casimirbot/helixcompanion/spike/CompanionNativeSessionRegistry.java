@@ -20,6 +20,7 @@ import net.minecraft.world.phys.Vec3;
 final class CompanionNativeSessionRegistry {
     private MinecraftServer server;
     private CompanionNativeEffectSession session;
+    boolean occupied() { return session != null; }
     private CompanionLocalBridgePump bridgePump;
     private CompanionNativeAdmissionLease admissionLease;
     private String dependencyRevision;

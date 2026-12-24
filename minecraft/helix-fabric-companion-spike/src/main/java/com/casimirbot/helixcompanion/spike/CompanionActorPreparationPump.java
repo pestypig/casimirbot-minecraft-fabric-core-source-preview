@@ -66,7 +66,7 @@ final class CompanionActorPreparationPump implements AutoCloseable {
             } else if (!statusPending) publishStatus(current);
             return;
         }
-        if (claimPending || actors.inspect() != null) return;
+        if (claimPending || actors.inspect() != null || SpikePassageLive.reserved()) return;
         CompanionActorPreparationInbox.Ticket ticket;
         try {
             ticket = CompanionActorPreparationInbox.consumeDefault(
@@ -107,7 +107,7 @@ final class CompanionActorPreparationPump implements AutoCloseable {
 
     private void prepare(MinecraftServer current, Claim claim,
         URI claimEndpoint) {
-        if (server != current || actors.inspect() != null ||
+        if (server != current || actors.inspect() != null || SpikePassageLive.reserved() ||
             System.currentTimeMillis() >= claim.expiresAtMs())
             throw new IllegalStateException("companion_actor_claim_stale");
         Source source = Source.read(current);
@@ -295,7 +295,22 @@ final class CompanionActorPreparationPump implements AutoCloseable {
     /** Shared with native install so actor preparation and installation use
      * the same selected-world/source derivation. */
     record Source(String roomId, String sourceId, String worldId) {
+        static String integratedWorldId(MinecraftServer server) throws java.security.NoSuchAlgorithmException {
+            String canonical = Normalizer.normalize(server.getWorldPath(
+                LevelResource.ROOT).toAbsolutePath().normalize()
+                .toString().replace('\\', '/').replaceFirst("/+$", "")
+                .toLowerCase(Locale.ROOT), Normalizer.Form.NFC);
+            String hash = HexFormat.of().formatHex(
+                MessageDigest.getInstance("SHA-256").digest(
+                    canonical.getBytes(StandardCharsets.UTF_8)));
+            return "minecraft:integrated-path-sha256:" + hash;
+        }
+
         static Source read(MinecraftServer server) {
+            return read(server, null);
+        }
+
+        static Source read(MinecraftServer server, String reviewedRoom) {
             Path config = FabricLoader.getInstance().getConfigDir()
                 .resolve("helix-fabric-sensor.json");
             try {
@@ -304,15 +319,14 @@ final class CompanionActorPreparationPump implements AutoCloseable {
                     throw new IllegalStateException("companion_actor_source_missing");
                 JsonObject root = JsonParser.parseString(Files.readString(
                     config, StandardCharsets.UTF_8)).getAsJsonObject();
+                if (reviewedRoom != null) {
+                    JsonObject local = root.getAsJsonObject("local_source");
+                    if (local != null && reviewedRoom.equals(text(local, "room_id"))) root = local;
+                    if (!reviewedRoom.equals(text(root, "room_id")))
+                        throw new IllegalStateException("companion_actor_room_mismatch");
+                }
                 String worldId = text(root, "world_id");
-                String canonical = Normalizer.normalize(server.getWorldPath(
-                    LevelResource.ROOT).toAbsolutePath().normalize()
-                    .toString().replace('\\', '/').replaceFirst("/+$", "")
-                    .toLowerCase(Locale.ROOT), Normalizer.Form.NFC);
-                String hash = HexFormat.of().formatHex(
-                    MessageDigest.getInstance("SHA-256").digest(
-                        canonical.getBytes(StandardCharsets.UTF_8)));
-                if (!worldId.equals("minecraft:integrated-path-sha256:" + hash))
+                if (!worldId.equals(integratedWorldId(server)))
                     throw new IllegalStateException("companion_actor_world_mismatch");
                 return new Source(text(root, "room_id"),
                     text(root, "source_id"), worldId);

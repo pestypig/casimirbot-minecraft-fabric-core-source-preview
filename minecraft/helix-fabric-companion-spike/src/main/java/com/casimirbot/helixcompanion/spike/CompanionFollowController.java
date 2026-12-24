@@ -1,7 +1,11 @@
 package com.casimirbot.helixcompanion.spike;
 
+import java.util.List;
 import java.util.Objects;
+import java.util.stream.IntStream;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -20,30 +24,45 @@ public final class CompanionFollowController {
         4,
         20L,
         20L,
-        200L
+        200L,
+        false
     );
     /** Resident sessions use fresh loaded-world checks per action rather than
      * imposing a numeric travel ceiling over the reviewed hour. */
     public static final Profile RESIDENT_PROFILE = new Profile(
         6.0D, 3.0D, Double.POSITIVE_INFINITY,
-        Double.POSITIVE_INFINITY, 1.0D, 5L, 4, 20L, 20L, 200L
+        Double.POSITIVE_INFINITY, 1.0D, 5L, 4, 20L, 20L, 200L, true
     );
 
     private final CompanionPresenceRuntime presence;
     private final SpikeCompanionEntity actor;
     private final Profile profile;
+    private final CompanionResidentApproach residentApproach;
     private Session session;
+    private final CompanionSurvivalInputs survival = new CompanionSurvivalInputs();
+
+    CompanionSurvivalInputs.Frame checkedInputs() { return survival.current(); }
 
     public CompanionFollowController(
         CompanionPresenceRuntime presence,
         Profile profile
     ) {
+        this(presence, profile, null);
+    }
+
+    CompanionFollowController(CompanionPresenceRuntime presence, Profile profile,
+        CompanionResidentApproach residentApproach) {
         this.presence = Objects.requireNonNull(presence);
         this.actor = presence.actor();
         this.profile = Objects.requireNonNull(profile);
+        this.residentApproach = residentApproach;
     }
 
     public Snapshot admit(Command command, long currentTick) {
+        return admit(command, currentTick, null);
+    }
+
+    Snapshot admit(Command command, long currentTick, Path selectedRoute) {
         Objects.requireNonNull(command);
         if (session != null && !session.terminal()) {
             throw new FollowException("companion_controller_busy");
@@ -66,7 +85,7 @@ public final class CompanionFollowController {
         String taskId = "task:c1:" + command.actionId();
         presence.queueTask(taskId);
         session = new Session(command, action, taskId, currentTick,
-            actor.position());
+            actor.position(), selectedRoute);
 
         if (command.mode() == Mode.RELEASE) {
             return settle("completed", "released_by_semantic_action", currentTick);
@@ -227,14 +246,41 @@ public final class CompanionFollowController {
 
     private Snapshot tickWaypoint(long currentTick) {
         Vec3 waypoint = session.command.waypoint();
+        BlockPos target = BlockPos.containing(waypoint);
         double distance = actor.position().distanceTo(waypoint);
         observeDistance(distance);
-        if (distance <= profile.stopDistance()) {
+        boolean reached = profile.exactWaypoint()
+            ? actor.blockPosition().equals(target) && distance <= 1.0D
+            : distance <= profile.stopDistance();
+        if (reached) {
             return settle("completed", "nearby_waypoint_reached", currentTick);
         }
+        if (session.selectedRoute != null) {
+            if (session.navigationStarts == 0 && (!residentApproach.reaches(session.selectedRoute, target)
+                    || !requestPath(waypoint.x, waypoint.y, waypoint.z, currentTick))) {
+                return suspend("resident_approach_changed", currentTick);
+            }
+            Path active = actor.getNavigation().getPath();
+            if (!residentApproach.reaches(active, target) || !onSelectedRoute(active) || trackProgress(distance)) {
+                return suspend("resident_approach_changed", currentTick);
+            }
+            survival.apply(actor, active, profile.navigationSpeed());
+            session.reason = "navigating_nearby_waypoint";
+            return snapshot(currentTick);
+        }
+        if (residentApproach != null && actor.getNavigation().isInProgress() &&
+            !residentApproach.reaches(actor.getNavigation().getPath(), target)) {
+            stopNavigation();
+            session.moving = false;
+        }
+        // On the low half of a tread a new path can start one cell uphill.
+        // Keep the checked path while it still reaches the exact target. Loss
+        // of contact, interruption and the original stall and expiry limits
+        // continue to apply.
+        boolean onDescent = residentApproach != null && actor.followingCheckedDescent();
         if (
             !session.moving
-                || currentTick - session.lastPathRequestTick
+                || !onDescent && currentTick - session.lastPathRequestTick
                     >= profile.pathRecalculationIntervalTicks()
         ) {
             if (session.moving) session.replans++;
@@ -281,10 +327,26 @@ public final class CompanionFollowController {
         return target;
     }
 
+    private boolean onSelectedRoute(Path actual) {
+        List<BlockPos> selected = session.selectedNodes;
+        if (actual.getNodeCount() != selected.size()) return false;
+        for (int index = actual.getNextNodeIndex(); index < actual.getNodeCount(); index++) {
+            if (!actual.getNodePos(index).equals(selected.get(index))) return false;
+        }
+        return true;
+    }
+
     private boolean requestPath(double x, double y, double z, long currentTick) {
         session.pathRequests++;
         session.lastPathRequestTick = currentTick;
-        boolean started = presence.startNavigation(x, y, z, profile.navigationSpeed());
+        boolean started;
+        if (session.command.mode() == Mode.NAVIGATE_NEARBY && profile.exactWaypoint()) {
+            BlockPos target = BlockPos.containing(x, y, z);
+            started = residentApproach == null ? presence.startExactNavigation(target, profile.navigationSpeed())
+                : presence.startCheckedNavigation(session.selectedRoute == null ? residentApproach.findPath(target)
+                    : session.selectedRoute, profile.navigationSpeed(),
+                        path -> residentApproach.reaches(path, target));
+        } else started = presence.startNavigation(x, y, z, profile.navigationSpeed());
         if (started) {
             session.navigationStarts++;
             session.consecutivePathFailures = 0;
@@ -336,7 +398,19 @@ public final class CompanionFollowController {
         return snapshot(currentTick);
     }
 
+    // Preserve the original action deadline and progress monitor. A subsequent
+    // waypoint tick must request a fresh checked path before pushing forward.
+    boolean pauseResidentApproach(long tick) {
+        if (residentApproach == null || session == null || session.state != State.MOVING ||
+            session.command.mode() != Mode.NAVIGATE_NEARBY || session.selectedRoute != null ||
+            !presence.checkAction(session.action, tick).current()) return false;
+        stopNavigationIfNeeded();
+        session.moving = false;
+        return true;
+    }
+
     private void stopNavigationIfNeeded() {
+        survival.release(actor);
         if (
             presence.active()
                 && (presence.controlsAsserted() || actor.getNavigation().isInProgress())
@@ -431,7 +505,8 @@ public final class CompanionFollowController {
         int maximumConsecutivePathFailures,
         long noProgressCeilingTicks,
         long maximumTargetObservationAgeTicks,
-        long defaultActionLeaseTicks
+        long defaultActionLeaseTicks,
+        boolean exactWaypoint
     ) {
         public Profile {
             if (startDistance <= stopDistance || stopDistance <= 0.0D) {
@@ -561,6 +636,8 @@ public final class CompanionFollowController {
         private final String taskId;
         private final long startedAtTick;
         private final Vec3 positionAtAdmit;
+        private final Path selectedRoute;
+        private final List<BlockPos> selectedNodes;
         private Long firstMotionTick;
         private State state = State.ADMITTED;
         private String outcome;
@@ -585,13 +662,17 @@ public final class CompanionFollowController {
             CompanionPresenceRuntime.ActionLease action,
             String taskId,
             long startedAtTick,
-            Vec3 positionAtAdmit
+            Vec3 positionAtAdmit,
+            Path selectedRoute
         ) {
             this.command = command;
             this.action = action;
             this.taskId = taskId;
             this.startedAtTick = startedAtTick;
             this.positionAtAdmit = positionAtAdmit;
+            this.selectedRoute = selectedRoute;
+            this.selectedNodes = selectedRoute == null ? List.of() :
+                IntStream.range(0, selectedRoute.getNodeCount()).mapToObj(selectedRoute::getNodePos).toList();
             this.lastTargetObservationTick = command.targetObservedAtTick();
         }
 
