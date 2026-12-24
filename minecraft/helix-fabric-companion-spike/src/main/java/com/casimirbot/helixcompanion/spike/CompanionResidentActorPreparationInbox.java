@@ -10,7 +10,9 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -27,8 +29,24 @@ final class CompanionResidentActorPreparationInbox {
         "claim_endpoint", "expires_at_ms", "protected_box");
     private static final long MAX_BYTES = 768;
 
+    record SpawnBox(BlockPos min, BlockPos max) {
+        boolean contains(BlockPos point) {
+            return CompanionResidentStorageSearch.contains(min, max, point);
+        }
+    }
+
     record Ticket(String claimCode, URI endpoint, long expiresAtMs,
-        BlockPos protectedMin, BlockPos protectedMax) {}
+        BlockPos protectedMin, BlockPos protectedMax, UUID recoveryActorId, SpawnBox storageSpawnBox,
+        String subscriberSourceRoom) {
+        Ticket(String claimCode, URI endpoint, long expiresAtMs, BlockPos protectedMin,
+            BlockPos protectedMax, UUID recoveryActorId, SpawnBox storageSpawnBox) {
+            this(claimCode, endpoint, expiresAtMs, protectedMin, protectedMax, recoveryActorId, storageSpawnBox, null);
+        }
+        Ticket(String claimCode, URI endpoint, long expiresAtMs,
+            BlockPos protectedMin, BlockPos protectedMax, UUID recoveryActorId) {
+            this(claimCode, endpoint, expiresAtMs, protectedMin, protectedMax, recoveryActorId, null);
+        }
+    }
     private CompanionResidentActorPreparationInbox() {}
 
     static Ticket consumeDefault(long nowMs) throws IOException {
@@ -62,7 +80,11 @@ final class CompanionResidentActorPreparationInbox {
                 throw new IllegalArgumentException("resident_actor_inbox_stale");
             JsonObject value = JsonParser.parseString(Files.readString(
                 processing, StandardCharsets.UTF_8)).getAsJsonObject();
-            if (!value.keySet().equals(FIELDS) ||
+            Set<String> fields = new HashSet<>(value.keySet());
+            boolean recovering = fields.remove("recovery_actor_uuid");
+            boolean storage = fields.remove("storage_spawn_box");
+            String subscriberRoom = fields.remove("subscriber_source_room") ? text(value, "subscriber_source_room") : null;
+            if (!fields.equals(FIELDS) ||
                 !SCHEMA.equals(text(value, "schema")))
                 throw new IllegalArgumentException("resident_actor_inbox_invalid");
             String code = text(value, "claim_code");
@@ -81,15 +103,17 @@ final class CompanionResidentActorPreparationInbox {
             long expiry = value.get("expires_at_ms").getAsLong();
             if (expiry <= nowMs || expiry > nowMs + 120_000)
                 throw new IllegalArgumentException("resident_actor_inbox_stale");
-            JsonObject box = value.getAsJsonObject("protected_box");
-            if (box == null || !box.keySet().equals(Set.of("min", "max")))
-                throw new IllegalArgumentException("resident_actor_inbox_invalid");
-            BlockPos min = position(box.getAsJsonObject("min"));
-            BlockPos max = position(box.getAsJsonObject("max"));
-            if (min.getX() > max.getX() || min.getY() > max.getY() ||
-                min.getZ() > max.getZ())
-                throw new IllegalArgumentException("resident_actor_inbox_invalid");
-            return new Ticket(code, endpoint, expiry, min, max);
+            var protectedBox = box(value.getAsJsonObject("protected_box"));
+            var storageBox = storage ? box(value.getAsJsonObject("storage_spawn_box")) : null;
+            UUID recoveryActorId = null;
+            if (recovering) {
+                String rawActorId = text(value, "recovery_actor_uuid");
+                recoveryActorId = UUID.fromString(rawActorId);
+                if (!recoveryActorId.toString().equals(rawActorId))
+                    throw new IllegalArgumentException("resident_actor_inbox_invalid");
+            }
+            return new Ticket(code, endpoint, expiry, protectedBox.min(), protectedBox.max(),
+                recoveryActorId, storageBox, subscriberRoom);
         } catch (RuntimeException invalid) {
             throw new IllegalArgumentException("resident_actor_inbox_invalid",
                 invalid);
@@ -106,6 +130,16 @@ final class CompanionResidentActorPreparationInbox {
         if (value.isBlank() || value.length() > 256)
             throw new IllegalArgumentException("resident_actor_inbox_invalid");
         return value;
+    }
+
+    private static SpawnBox box(JsonObject value) {
+        if (value == null || !value.keySet().equals(Set.of("min", "max")))
+            throw new IllegalArgumentException("resident_actor_inbox_invalid");
+        var min = position(value.getAsJsonObject("min"));
+        var max = position(value.getAsJsonObject("max"));
+        if (min.getX() > max.getX() || min.getY() > max.getY() || min.getZ() > max.getZ())
+            throw new IllegalArgumentException("resident_actor_inbox_invalid");
+        return new SpawnBox(min, max);
     }
 
     private static BlockPos position(JsonObject value) {

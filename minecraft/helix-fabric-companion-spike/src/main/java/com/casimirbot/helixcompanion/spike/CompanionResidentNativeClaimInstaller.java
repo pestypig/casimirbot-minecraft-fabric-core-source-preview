@@ -53,8 +53,15 @@ final class CompanionResidentNativeClaimInstaller {
                     case "inventory" -> CompanionResidentNativeSession.Capability.INVENTORY;
                     case "receive_items" -> CompanionResidentNativeSession.Capability.RECEIVE_ITEMS;
                     case "return_items" -> CompanionResidentNativeSession.Capability.RETURN_ITEMS;
+                    case "craft" -> CompanionResidentNativeSession.Capability.CRAFT;
+                    case "mine" -> CompanionResidentNativeSession.Capability.MINE;
+                    case "repair_gap" -> CompanionResidentNativeSession.Capability.REPAIR_GAP;
+                    case "defend" -> CompanionResidentNativeSession.Capability.DEFEND;
+                    case "equip" -> CompanionResidentNativeSession.Capability.EQUIP;
                     case "native_place" -> CompanionResidentNativeSession.Capability.NATIVE_PLACE;
                     case "command_build" -> CompanionResidentNativeSession.Capability.COMMAND_BUILD;
+                    case "organic_excursion" -> CompanionResidentNativeSession.Capability.ORGANIC_EXCURSION;
+                    case "chest_transfer" -> CompanionResidentNativeSession.Capability.CHEST_TRANSFER;
                     default -> throw new IllegalArgumentException(
                         "resident_install_capability_invalid");
                 });
@@ -75,7 +82,8 @@ final class CompanionResidentNativeClaimInstaller {
             reviewed.worldName(), reviewed.dimensionId(),
             reviewed.incarnationId(), reviewed.ownerId(),
             reviewed.protectedMin(), reviewed.protectedMax(),
-            reviewed.expiresAtMs(), expiryTick, Set.copyOf(nativeCapabilities));
+            reviewed.expiresAtMs(), expiryTick, Set.copyOf(nativeCapabilities), reviewed.chestPlan(), reviewed.guard(),
+            reviewed.storageSearch(), reviewed.subscriberSetupGuard());
         try {
             var session = new CompanionResidentNativeSession(level, owner,
                 presence, custody, scope, System::currentTimeMillis);

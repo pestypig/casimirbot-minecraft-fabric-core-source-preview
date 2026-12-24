@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -50,7 +51,11 @@ final class CompanionResidentClaimAdmission {
                 "^helix_companion_resident_bridge_[A-Za-z0-9_-]{43}$"))
                 throw new IllegalArgumentException("resident_claim_invalid");
             JsonObject scope = response.getAsJsonObject("scope");
-            if (scope == null || !scope.keySet().equals(SCOPE_FIELDS) ||
+            Set<String> scopeFields = scope == null ? new HashSet<>() : new HashSet<>(scope.keySet());
+            scopeFields.remove("chest_transfer");
+            scopeFields.remove("storage_search");
+            scopeFields.remove("guard");
+            if (scope == null || !scopeFields.equals(SCOPE_FIELDS) ||
                 !reviewed.sessionId().equals(string(scope, "session_id")) ||
                 !reviewed.reviewId().equals(string(scope, "review_id")) ||
                 !reviewed.worldId().equals(string(scope, "world_id")) ||
@@ -83,6 +88,13 @@ final class CompanionResidentClaimAdmission {
             array.forEach(item -> capabilities.add(item.getAsString()));
             if (!capabilities.equals(reviewed.capabilities()))
                 throw new IllegalArgumentException("resident_claim_capabilities_changed");
+            if (!Objects.equals(reviewed.chestPlan(),
+                CompanionResidentChestTransfer.readReviewedPlan(scope, capabilities)))
+                throw new IllegalArgumentException("resident_claim_chest_plan_changed");
+            if (!Objects.equals(reviewed.guard(), CompanionResidentGuardPlan.readReviewed(scope, capabilities)))
+                throw new IllegalArgumentException("resident_claim_guard_plan_changed");
+            if (!Objects.equals(reviewed.storageSearch(), CompanionResidentStorageSearch.read(scope)))
+                throw new IllegalArgumentException("resident_claim_storage_search_changed");
             long expiresAt = java.time.Instant.parse(
                 string(scope, "expires_at")).toEpochMilli();
             if (expiresAt != reviewed.expiresAtMs() || expiresAt <= nowMs ||

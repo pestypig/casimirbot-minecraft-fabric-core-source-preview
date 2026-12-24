@@ -1,6 +1,7 @@
 package com.casimirbot.helixcompanion.spike.gametest;
 
 import com.casimirbot.helixcompanion.spike.CompanionInventoryCustody;
+import com.google.gson.JsonObject;
 import com.casimirbot.helixcompanion.spike.CompanionMiningSettlement;
 import com.casimirbot.helixcompanion.spike.CompanionPresenceRuntime;
 import com.casimirbot.helixcompanion.spike.HelixCompanionSpikeMod;
@@ -13,6 +14,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -28,6 +30,7 @@ public final class CompanionSurvivalMiningGameTests {
         helper.setBlock(relative, Blocks.STONE);
         BlockPos target = helper.absolutePos(relative);
         BlockState before = helper.getLevel().getBlockState(target);
+        ItemEntity nearbyItem = spawnUnrelatedItem(helper, target);
 
         PlayerSemanticMiningProbe.ProgressiveResult mechanics =
             PlayerSemanticMiningProbe.attemptProgressive(
@@ -44,6 +47,7 @@ public final class CompanionSurvivalMiningGameTests {
                 && result.blockAirAfter()
                 && result.observedDropItems() == 1
                 && fixture.actor().canonicalInventory().countItem(Items.COBBLESTONE) == 1
+                && fixture.actor().canonicalInventory().countItem(Items.APPLE) == 0
                 && fixture.actor().canonicalInventory().getItem(0).getDamageValue() == 1
                 && result.custodyReceipt().revisionBefore() == 1
                 && result.custodyReceipt().revisionAfter() == 2
@@ -55,6 +59,9 @@ public final class CompanionSurvivalMiningGameTests {
                 && !result.custodyReceipt().terminalAuthority(),
             Component.literal("C3 stone must atomically settle one normal drop and one wear delta.")
         );
+        helper.assertTrue(nearbyItem.isAlive() && nearbyItem.getItem().getCount() == 2,
+            Component.literal("Successful settlement must leave the unrelated ground stack intact."));
+        nearbyItem.discard();
         helper.assertEntityNotPresent(EntityType.ITEM);
         CompanionMiningA1EvidenceWriter.record(
             "stone_drop_wear_atomic", "c3A0StoneSettlesBlockDropWearAndCustodyOnce",
@@ -77,6 +84,7 @@ public final class CompanionSurvivalMiningGameTests {
         helper.setBlock(relative, Blocks.STONE);
         BlockPos target = helper.absolutePos(relative);
         BlockState before = helper.getLevel().getBlockState(target);
+        ItemEntity nearbyItem = spawnUnrelatedItem(helper, target);
 
         PlayerSemanticMiningProbe.ProgressiveResult mechanics =
             PlayerSemanticMiningProbe.attemptProgressive(
@@ -97,6 +105,9 @@ public final class CompanionSurvivalMiningGameTests {
                 && fixture.custody().revision() == 1,
             Component.literal("Rejected settlement must restore the exact block and canonical economy.")
         );
+        helper.assertTrue(nearbyItem.isAlive() && nearbyItem.getItem().getCount() == 2,
+            Component.literal("Rollback must remove only the drops from the attempted break."));
+        nearbyItem.discard();
         helper.assertEntityNotPresent(EntityType.ITEM);
         CompanionMiningA1EvidenceWriter.record(
             "stale_revision_rollback", "c3A0StaleCustodyRestoresBlockAndRemovesUnownedDrop",
@@ -106,6 +117,14 @@ public final class CompanionSurvivalMiningGameTests {
             )
         );
         helper.succeed();
+    }
+
+    private static ItemEntity spawnUnrelatedItem(GameTestHelper helper, BlockPos target) {
+        var item = new ItemEntity(helper.getLevel(), target.getX() + 1.25, target.getY() + 0.5,
+            target.getZ() + 0.5, new ItemStack(Items.APPLE, 2));
+        helper.assertTrue(helper.getLevel().addFreshEntity(item),
+            Component.literal("The unrelated ground stack must be present before mining."));
+        return item;
     }
 
     @GameTest(maxTicks = 100, skyAccess = false)
@@ -148,7 +167,8 @@ public final class CompanionSurvivalMiningGameTests {
         helper.succeed();
     }
 
-    @GameTest(maxTicks = 100, skyAccess = false)
+    @GameTest(maxTicks = 100, skyAccess = false,
+        structure = "helix_fabric_companion_spike_gametest:survival_mining_arena")
     public void c3A0TickGuardsAbortLeaseTargetRangeAndEmergencyStop(GameTestHelper helper) {
         ItemStack pickaxe = Items.WOODEN_PICKAXE.getDefaultInstance();
 
@@ -248,7 +268,8 @@ public final class CompanionSurvivalMiningGameTests {
         helper.succeed();
     }
 
-    @GameTest(maxTicks = 260, skyAccess = false)
+    @GameTest(maxTicks = 260, skyAccess = false,
+        structure = "helix_fabric_companion_spike_gametest:survival_mining_arena")
     public void c3A0DirtHandWrongToolAndProtectionPreserveVanillaEconomy(GameTestHelper helper) {
         Fixture fixture = fixture(helper, "hand-and-protection", 300L);
 
@@ -380,7 +401,8 @@ public final class CompanionSurvivalMiningGameTests {
         helper.succeed();
     }
 
-    @GameTest(maxTicks = 600, skyAccess = false)
+    @GameTest(maxTicks = 600, skyAccess = false,
+        structure = "helix_fabric_companion_spike_gametest:survival_mining_arena")
     public void c3A0ModifierMatrixSettlesExactVanillaTimingAndEconomy(GameTestHelper helper) {
         Fixture fixture = fixture(helper, "modifiers", 700L);
         fixture.actor().canonicalInventory().setItem(0, Items.WOODEN_PICKAXE.getDefaultInstance());
@@ -455,6 +477,29 @@ public final class CompanionSurvivalMiningGameTests {
             fixture.custody().revision(), fixture.actor(), 0, canonicalTool,
             helper.getLevel(), target, before, mechanics
         );
+        // Emit before the aggregate assertion, including failed observations.
+        JsonObject sample = new JsonObject();
+        sample.addProperty("actor", fixture.actor().getUUID().toString());
+        sample.addProperty("mode", suffix);
+        sample.addProperty("x", relative.getX());
+        sample.addProperty("expected", mechanics.expectedActionTicks());
+        sample.addProperty("observed", mechanics.observedActionTicks());
+        sample.addProperty("progress", mechanics.vanillaProgressPerTick());
+        sample.addProperty("eyeWet", mechanics.eyeSubmergedAtStart());
+        sample.addProperty("inReach", mechanics.canInteractAtStart());
+        sample.addProperty("allowed", mechanics.worldMayInteractAtStart());
+        sample.addProperty("restricted", mechanics.blockActionRestrictedAtStart());
+        sample.addProperty("destroyed", mechanics.blockDestroyed());
+        sample.addProperty("wear", mechanics.toolDamageDelta());
+        sample.addProperty("failure", mechanics.failureCode());
+        sample.addProperty("applied", settlement.applied());
+        sample.addProperty("outcome", settlement.outcome());
+        sample.addProperty("drops", settlement.observedDropItems());
+        sample.addProperty("air", helper.getLevel().getBlockState(target).isAir());
+        sample.addProperty("total", fixture.actor().canonicalInventory().countItem(Items.COBBLESTONE));
+        sample.addProperty("damage", fixture.actor().canonicalInventory().getItem(0).getDamageValue());
+        sample.addProperty("revision", fixture.custody().revision());
+        System.out.println("C3_OBS " + sample);
         return new Trial(mechanics, settlement);
     }
 

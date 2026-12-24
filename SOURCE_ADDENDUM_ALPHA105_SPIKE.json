@@ -1,0 +1,66 @@
+{
+  "canonical_commit": "af2d3b3ecfd0f5b79875bb7618bde585885d0c2a",
+  "scope": "Spike session, storage recovery and owner Stop",
+  "files": [
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/gametest/java/com/casimirbot/helixcompanion/spike/gametest/CompanionFollowGameTests.java",
+      "sha256": "294e815952e176df5ae16e6fe5dffbe12b1d17cf74751154fa967363654b2399"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/gametest/java/com/casimirbot/helixcompanion/spike/gametest/CompanionPresenceGameTests.java",
+      "sha256": "ab1458c808092a10e971f7162073c2355db92ae567d9ea55a1da2c60a899e297"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/gametest/java/com/casimirbot/helixcompanion/spike/gametest/CompanionSurvivalMiningGameTests.java",
+      "sha256": "7f9e8fab9c2fd2819e3117ed3b241b9e7a012c756c7f0dd80e5d7ee660a6487a"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionMiningSettlement.java",
+      "sha256": "698df5cf762d735af602708feb04ea836027e39fac1377f4257e5fb0515d284a"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionObservedPlayerRef.java",
+      "sha256": "61446d8bb42e87249ecad291512a010a1437a9abdfbecc821a29377b0cf5ac83"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentActorPreparationInbox.java",
+      "sha256": "714317002886054105248e46153d87f84b00d841086914f9c3ca190d1c85c9eb"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentActorPreparationPump.java",
+      "sha256": "66ca7ec36a3d5d4816a70e5486ad0a1b9c694cc808d63386dfe21937cc09d1fe"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentClaimAdmission.java",
+      "sha256": "d3a204cffdd83bc524a2ec3d980aec8049f6de6bad0613385b1dc83b0580b1ed"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentNativeBridgePump.java",
+      "sha256": "0b238e6ef4904f28a197a44f67b83745678f26ac1c05de0309df771321121cd1"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentNativeClaimInstaller.java",
+      "sha256": "755f11b4b49638a4beddde2448ffb9a54ee213631e81e9cf2d6da527e98448af"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentNativeHost.java",
+      "sha256": "62706af3df4d2bd1c765501aabd3d8228d045b70654d3aabf71c41178db01855"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentNativeInstallService.java",
+      "sha256": "65721415f370eb88694563898bb7aa113ba59908727c5452cf284edfc58be542"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentNativeSession.java",
+      "sha256": "df6495451589c814124a0518362e6e27df72ed07f813352bc4706129caae8881"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/CompanionResidentPreparedActorRegistry.java",
+      "sha256": "256e13e733d78b3da382e36fcbdfff06b918f342f7cd3d9f72de7055e9c36553"
+    },
+    {
+      "path": "minecraft/helix-fabric-companion-spike/src/main/java/com/casimirbot/helixcompanion/spike/PlayerSemanticMiningProbe.java",
+      "sha256": "8d434edffb3266f3c2cd0eba3edce4631d844c88b119fde790ea30090bc56450"
+    }
+  ]
+}

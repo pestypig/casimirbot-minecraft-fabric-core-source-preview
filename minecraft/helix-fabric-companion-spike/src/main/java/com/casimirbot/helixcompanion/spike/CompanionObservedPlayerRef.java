@@ -38,6 +38,27 @@ final class CompanionObservedPlayerRef {
             derive(roomId, sourceId, worldId, playerId));
     }
 
+    static boolean matchesResident(String reviewedRef, String roomId,
+        String sourceId, String worldId, UUID playerId) {
+        if (reviewedRef == null || !reviewedRef.startsWith("minecraft_world_player:"))
+            return matches(reviewedRef, roomId, sourceId, worldId, playerId);
+        return reviewedRef.equals(deriveWorldPlayer(worldId, playerId));
+    }
+
+    static String deriveWorldPlayer(String worldId, UUID playerId) {
+        if (!validPart(worldId))
+            throw new IllegalArgumentException("companion_player_ref_target_invalid");
+        Objects.requireNonNull(playerId);
+        String scoped = "casimir.minecraft.world_player.v1\n" + worldId + "\n" + playerId;
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(
+                scoped.getBytes(StandardCharsets.UTF_8));
+            return "minecraft_world_player:" + HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException unavailable) {
+            throw new IllegalStateException("companion_player_ref_hash_unavailable", unavailable);
+        }
+    }
+
     private static boolean validPart(String value) {
         return value != null && !value.isBlank() && value.length() <= 256 &&
             value.indexOf('\n') < 0 && value.indexOf('\r') < 0;

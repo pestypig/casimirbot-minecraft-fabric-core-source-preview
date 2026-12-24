@@ -58,7 +58,7 @@ public final class CompanionPresenceGameTests {
             "The physical A0 fixture must own a native navigation path before cleanup."
         ));
         helper.assertTrue(
-            helper.getLevel().getForceLoadedChunks().contains(claimedChunk.toLong()),
+            hasPresenceTicket(helper, claimedChunk),
             Component.literal("The physical A0 fixture must own one measured chunk claim.")
         );
         helper.assertTrue(first.checkAction(oldAction, startTick + 1).current(), Component.literal(
@@ -208,9 +208,16 @@ public final class CompanionPresenceGameTests {
             Component.literal("Cleanup must release entity, navigation, chunks, tasks and controls.")
         );
         helper.assertFalse(
-            helper.getLevel().getForceLoadedChunks().contains(claimedChunk.toLong()),
+            hasPresenceTicket(helper, claimedChunk),
             Component.literal("Cleanup must remove the exact forced chunk claim.")
         );
+        helper.assertTrue(helper.getLevel().getForceLoadedChunks().contains(claimedChunk.toLong()),
+            Component.literal("Cleanup must preserve the enclosing GameTest's forced chunk."));
+    }
+
+    private static boolean hasPresenceTicket(GameTestHelper helper, ChunkPos chunk) {
+        return helper.getLevel().getDataStorage().computeIfAbsent(net.minecraft.world.level.TicketStorage.TYPE)
+            .getTickets(chunk.toLong()).stream().anyMatch(ticket -> ticket.getType() == HelixCompanionSpikeMod.PRESENCE_TICKET);
     }
 
     private static void awaitNativeNavigation(

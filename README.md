@@ -1,3 +1,7 @@
+## Spike session, storage recovery and owner Stop · December 24, 2026
+
+These [selected revisions](SOURCE_ADDENDUM_ALPHA105_SPIKE.json) match canonical commit `af2d3b3ecfd0f5b79875bb7618bde585885d0c2a`. The inventories below still apply to all other paths. This excerpt omits dependencies including private host services, additional shared modules and runtime assets. It cannot build the product on its own. Source availability does not grant access to a device or prove release acceptance.
+
 ## Spike movement, presence, owner controls and game tests · December 24, 2026
 
 These [selected revisions](SOURCE_ADDENDUM_ALPHA105_SELECTION.json) match canonical commit `af2d3b3ecfd0f5b79875bb7618bde585885d0c2a`. The inventories below still apply to all other paths. This excerpt omits dependencies including private host services, additional shared modules and runtime assets. It cannot build the product on its own. Source availability does not grant access to a device or prove release acceptance.

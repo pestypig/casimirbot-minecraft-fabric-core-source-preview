@@ -14,8 +14,11 @@ import net.minecraft.world.phys.Vec3;
 public final class CompanionFollowGameTests {
     private static final String PROFILE_HASH =
         "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    // Keep the full course within the structure reserved by the GameTest grid.
+    private static final String FOLLOW_COURSE =
+        "helix_fabric_companion_spike_gametest:follow_course";
 
-    @GameTest(maxTicks = 320, skyAccess = false)
+    @GameTest(structure = FOLLOW_COURSE, maxTicks = 320, skyAccess = false)
     public void c1A0FollowHysteresisHoldLookAndCodexDelay(GameTestHelper helper) {
         prepareFloor(helper, 18, 5);
         long startTick = helper.getLevel().getGameTime();
@@ -152,7 +155,7 @@ public final class CompanionFollowGameTests {
         );
     }
 
-    @GameTest(maxTicks = 260, skyAccess = false)
+    @GameTest(structure = FOLLOW_COURSE, maxTicks = 260, skyAccess = false)
     public void c1A0NearbyWaypointReturnAndBounds(GameTestHelper helper) {
         prepareFloor(helper, 22, 5);
         long startTick = helper.getLevel().getGameTime();
@@ -273,7 +276,7 @@ public final class CompanionFollowGameTests {
         );
     }
 
-    @GameTest(maxTicks = 260, skyAccess = false)
+    @GameTest(structure = FOLLOW_COURSE, maxTicks = 260, skyAccess = false)
     public void c1A0ObstructionTargetLossAndRelease(GameTestHelper helper) {
         prepareFloor(helper, 18, 7);
         long startTick = helper.getLevel().getGameTime();
@@ -419,7 +422,50 @@ public final class CompanionFollowGameTests {
         );
     }
 
-    @GameTest(maxTicks = 180, skyAccess = false)
+    @GameTest(structure = FOLLOW_COURSE, maxTicks = 340, skyAccess = false)
+    public void c1A0ChangedObstacleRecovery(GameTestHelper helper) {
+        prepareFloor(helper, 18, 7);
+        long startTick = helper.getLevel().getGameTime();
+        SpikeCompanionEntity actor = spawn(helper, 3, 3);
+        CompanionPresenceRuntime presence = presence(
+            helper, actor, "incarnation:c1-a0:changed-obstacle", startTick + 320
+        );
+        CompanionFollowController controller = new CompanionFollowController(
+            presence, CompanionFollowController.RESIDENT_PROFILE
+        );
+        Vec3 destination = center(helper, 14, 1, 3);
+        controller.admit(new CompanionFollowController.Command(
+            "path-before-obstacle", CompanionFollowController.Mode.NAVIGATE_NEARBY,
+            null, destination, null, startTick, startTick, startTick + 180
+        ), startTick);
+
+        tickUntil(helper, controller, startTick + 1, 30,
+            snapshot -> snapshot.firstMotionTick() != null, moving -> {
+                BlockPos obstacle = new BlockPos(7, 1, 3);
+                for (int z = 2; z <= 4; z++) {
+                    for (int y = 1; y <= 3; y++) {
+                        helper.setBlock(new BlockPos(obstacle.getX(), y, z), Blocks.STONE);
+                    }
+                }
+                tickUntil(helper, controller, moving.observedAtTick() + 1, 130,
+                    snapshot -> "nearby_waypoint_reached".equals(snapshot.reason()), reached -> {
+                        double distance = actor.position().distanceTo(destination);
+                        boolean obstacleIntact =
+                            helper.getLevel().getBlockState(helper.absolutePos(obstacle)).is(Blocks.STONE);
+                        helper.assertTrue(
+                            reached.replans() > moving.replans() && distance <= 3.0D
+                                && obstacleIntact && reached.controlsReleased(),
+                            Component.literal("The same actor must replan past the intact obstacle and settle: replans="
+                                + reached.replans() + ", distance=" + distance + ", intact=" + obstacleIntact
+                                + ", released=" + reached.controlsReleased())
+                        );
+                        presence.cleanup("cleanup:c1-a0:changed-obstacle", "manual_override", true);
+                        helper.succeed();
+                    });
+            });
+    }
+
+    @GameTest(structure = FOLLOW_COURSE, maxTicks = 180, skyAccess = false)
     public void c1A0LeaseExpiryAndRestartRejectLateControl(GameTestHelper helper) {
         prepareFloor(helper, 16, 5);
         long startTick = helper.getLevel().getGameTime();

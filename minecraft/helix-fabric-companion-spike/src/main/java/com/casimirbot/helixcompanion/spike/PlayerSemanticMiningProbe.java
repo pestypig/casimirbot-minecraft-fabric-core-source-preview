@@ -2,6 +2,8 @@ package com.casimirbot.helixcompanion.spike;
 
 import com.mojang.authlib.GameProfile;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -16,10 +18,12 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 
 /**
  * Candidate B feasibility adapter. It constructs a detached, locally identified
@@ -65,8 +69,16 @@ public final class PlayerSemanticMiningProbe {
         int toolDamageDelta,
         MiningEventProbe.Counts eventCounts,
         int discardedClientUpdatePackets,
-        String failureCode
+        String failureCode,
+        BreakDrops breakDrops
     ) {}
+
+    public record BreakDrops(ServerLevel level, BlockPos target, List<ItemEntity> items) {
+        public BreakDrops {
+            target = target.immutable();
+            items = List.copyOf(items);
+        }
+    }
 
     /**
      * Explicit mechanics inputs for a matched mining trial. Negative effect
@@ -296,6 +308,10 @@ public final class PlayerSemanticMiningProbe {
             GameType.SURVIVAL
         );
         boolean eyeSubmergedAtStart = subject.isEyeInFluid(FluidTags.WATER);
+        AABB dropArea = new AABB(target).inflate(1.5D);
+        // This probe runs synchronously on the server thread. No world ticks
+        // can add other drops between this snapshot and the break result.
+        var existingDrops = new HashSet<>(level.getEntitiesOfClass(ItemEntity.class, dropArea));
         MiningEventProbe.Scope events = MiningEventProbe.open(target, false);
         int actionTicks = 1;
         boolean aborted = false;
@@ -351,6 +367,11 @@ public final class PlayerSemanticMiningProbe {
                     subject.gameMode.tick();
                 }
             }
+            boolean destroyed = !state.isAir() && level.getBlockState(target).isAir();
+            var drops = destroyed
+                ? level.getEntitiesOfClass(ItemEntity.class, dropArea,
+                    item -> item.isAlive() && !item.getItem().isEmpty() && !existingDrops.contains(item))
+                : List.<ItemEntity>of();
             return new ProgressiveResult(
                 progress,
                 expectedTicks,
@@ -363,14 +384,15 @@ public final class PlayerSemanticMiningProbe {
                 server.getPlayerList().getPlayerCount(),
                 server.getPlayerList().getPlayer(profileId) != null,
                 aborted,
-                level.getBlockState(target).isAir(),
+                destroyed,
                 !tool.isEmpty() && workingTool.isEmpty(),
                 !tool.isEmpty() && workingTool.isEmpty()
                     ? tool.getMaxDamage() - damageBefore
                     : workingTool.getDamageValue() - damageBefore,
                 events.counts(),
                 packetSink.discardedPackets(),
-                interruptionCode == null ? "none" : interruptionCode
+                interruptionCode == null ? "none" : interruptionCode,
+                new BreakDrops(level, target, drops)
             );
         } catch (RuntimeException failure) {
             return new ProgressiveResult(
@@ -393,7 +415,8 @@ public final class PlayerSemanticMiningProbe {
                 events.counts(),
                 packetSink.discardedPackets(),
                 "progressive_player_interaction_failed:"
-                    + failure.getClass().getSimpleName()
+                    + failure.getClass().getSimpleName(),
+                new BreakDrops(level, target, List.of())
             );
         } finally {
             events.close();

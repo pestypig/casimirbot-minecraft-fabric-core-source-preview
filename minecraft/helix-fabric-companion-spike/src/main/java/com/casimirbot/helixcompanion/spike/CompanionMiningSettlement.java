@@ -7,7 +7,6 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 
 /**
  * Minimal exact-prestate settlement for S0. The visible companion inventory is
@@ -59,11 +58,13 @@ public final class CompanionMiningSettlement {
         if (!level.getBlockState(target).isAir()) {
             return new BreakResult(false, "target_poststate_mismatch", 0, 0, false, false, null);
         }
-        List<ItemEntity> entities = level.getEntitiesOfClass(
-            ItemEntity.class,
-            new AABB(target).inflate(1.5D),
-            entity -> entity.isAlive() && !entity.getItem().isEmpty()
-        );
+        var measured = mechanics.breakDrops();
+        if (measured.level() != level || !measured.target().equals(target) ||
+            measured.items().stream().anyMatch(item ->
+                item.level() != level || !item.isAlive() || item.getItem().isEmpty())) {
+            return new BreakResult(false, "mining_drop_evidence_not_current", 0, 0, true, false, null);
+        }
+        List<ItemEntity> entities = measured.items();
         List<ItemStack> drops = entities.stream().map(entity -> entity.getItem().copy()).toList();
         int dropItems = drops.stream().mapToInt(ItemStack::getCount).sum();
         try {
